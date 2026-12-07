@@ -1,21 +1,45 @@
-# Next.js template
+# BorderLess
 
-This is a Next.js template with shadcn/ui.
+Interactive currency converter paired with a 3D Earth, live country context, currency correlations, central banks & leaders atlas, and an optional AI helper — built as a $0/month public web app.
 
-## Adding components
+> **Status:** Module 0 baseline scaffold (`/api/health` + CI + test harness). Features are added incrementally per module.
 
-To add components to your app, run the following command:
+## Tech Stack
 
-```bash
-npx shadcn@latest add button
-```
+- **Framework:** Next.js (App Router), React, TypeScript (`strict: true`), Tailwind CSS, shadcn/ui
+- **Math & Validation:** `decimal.js`, `zod`
+- **Visuals:** `globe.gl` / Three.js (+ 2D SVG fallback), Recharts, Lucide icons
+- **Cache & Rate Limit:** Supabase PostgreSQL (added in Module 2)
+- **Testing:** Vitest + Playwright (Chromium)
 
-This will place the ui components in the `components` directory.
+## Local Setup
 
-## Using components
+~~~~powershell
+npm install
+Copy-Item .env.example .env.local
+npm run dev
+~~~~
 
-To use the components in your app, import them as follows:
+Open `http://localhost:3000`.
 
-```tsx
-import { Button } from "@/components/ui/button";
-```
+## Environment Variables
+
+| Variable | Required From | Purpose |
+| --- | --- | --- |
+| `SUPABASE_URL` | Module 2 | Supabase project URL (server-side only) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Module 2 | Supabase service role key (server-side only) |
+| `GEMINI_API_KEY` | Module 5 | Google Gemini free-tier API key |
+| `GROQ_API_KEY` | Module 5 | Groq free-tier fallback API key |
+| `OPENROUTER_API_KEY` | Module 5 | OpenRouter `:free` fallback API key |
+| `IP_HASH_SALT` | Module 5 | Random server salt for SHA-256 IP rate limiting |
+
+## Data Coverage & Limitations
+
+- **Spot FX:** Planned across 160+ world currencies via free open endpoints.
+- **Historical FX & Correlations:** Limited to ~31 European Central Bank (ECB) reference currencies via Frankfurter; non-ECB currencies display spot rates only.
+- **Governance & Macro:** Sourced from Wikidata SPARQL and World Bank Open Data with explicit unavailable states when fields are missing.
+
+## Verification
+
+- **Current tests:** 1 integration test (`tests/integration/health.test.ts`)
+- Run checks: `npx tsc --noEmit`, `npm run lint`, `npx vitest run`, `npm run build`
