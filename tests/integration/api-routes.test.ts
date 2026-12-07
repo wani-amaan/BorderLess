@@ -1,0 +1,236 @@
+import { NextRequest } from 'next/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GET as getCountry } from '@/app/api/country/[iso3]/route';
+import { GET as getGovernance } from '@/app/api/country/[iso3]/governance/route';
+import { GET as getCorrelations } from '@/app/api/fx/correlations/route';
+import { GET as getHistory } from '@/app/api/fx/history/route';
+import { GET as getRates } from '@/app/api/fx/rates/route';
+import { getSupabaseAdmin } from '@/lib/db/supabase';
+import {
+  CorrelationsResponseSchema,
+  CountryGovernanceResponseSchema,
+  CountryProfileResponseSchema,
+  FxHistoryResponseSchema,
+  FxRatesResponseSchema,
+} from '@/lib/schemas';
+
+vi.mock('@/lib/db/supabase', () => ({
+  getSupabaseAdmin: vi.fn(() => null),
+}));
+
+function makeJsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+describe('Module 2 API routes integration', () => {
+  beforeEach(() => {
+    vi.mocked(getSupabaseAdmin).mockReturnValue(null);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it('GET /api/fx/rates rejects invalid base and falls back to Fawaz API on primary failure', async () => {
+    const badReq = new NextRequest('http://localhost:3000/api/fx/rates?base=12AB');
+    const badRes = await getRates(badReq);
+    expect(badRes.status).toBe(400);
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('open.er-api.com')) {
+        return makeJsonResponse({ result: 'error' }, 503);
+      }
+      if (url.includes('currency-api')) {
+        return makeJsonResponse({
+          date: '2026-12-06',
+          usd: { usd: 1, inr: 84.25, eur: 0.92 },
+        });
+      }
+      return makeJsonResponse({}, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const okReq = new NextRequest('http://localhost:3000/api/fx/rates?base=USD');
+    const okRes = await getRates(okReq);
+    expect(okRes.status).toBe(200);
+
+    const json = await okRes.json();
+    const parsed = FxRatesResponseSchema.safeParse(json);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.rates.INR).toBe('84.25');
+      expect(parsed.data.provenance.source).toBe('Fawazahmed0 Currency API');
+      expect(parsed.data.provenance.freshness_status).toBe('LIVE');
+    }
+  });
+
+  it('GET /api/fx/rates serves CACHED response from Supabase without upstream fetch', async () => {
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: {
+        rates: {
+          rates: { USD: '1', INR: '84.10' },
+          currencies: { USD: 'US Dollar', INR: 'Indian Rupee' },
+        },
+        source: 'ExchangeRate-API (Open)',
+        observation_date: '2026-12-06',
+        expires_at: new Date(Date.now() + 60_000).toISOString(),
+      },
+    });
+    const eq = vi.fn(() => ({ maybeSingle }));
+    const select = vi.fn(() => ({ eq }));
+    const from = vi.fn(() => ({ select }));
+
+    vi.mocked(getSupabaseAdmin).mockReturnValue({ from } as never);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await getRates(new NextRequest('http://localhost:3000/api/fx/rates?base=USD'));
+    expect(res.status).toBe(200);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const json = await res.json();
+    expect(json.provenance.freshness_status).toBe('CACHED');
+    expect(json.rates.INR).toBe('84.10');
+  });
+
+  it('GET /api/fx/history handles from===to, unsupported non-ECB currency, and invalid days', async () => {
+    const badRes = await getHistory(
+      new NextRequest('http://localhost:3000/api/fx/history?from=USD&to=INR&days=45')
+    );
+    expect(badRes.status).toBe(400);
+
+    const sameRes = await getHistory(
+      new NextRequest('http://localhost:3000/api/fx/history?from=USD&to=USD&days=90')
+    );
+    expect(sameRes.status).toBe(200);
+    const sameJson = FxHistoryResponseSchema.parse(await sameRes.json());
+    expect(sameJson.supported).toBe(true);
+    expect(sameJson.series[0]?.rate).toBe('1');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => makeJsonResponse({ USD: 'US Dollar', EUR: 'Euro', INR: 'Indian Rupee' }))
+    );
+    const unsupportedRes = await getHistory(
+      new NextRequest('http://localhost:3000/api/fx/history?from=USD&to=AED&days=90')
+    );
+    expect(unsupportedRes.status).toBe(200);
+    const unsupportedJson = FxHistoryResponseSchema.parse(await unsupportedRes.json());
+    expect(unsupportedJson.supported).toBe(false);
+    expect(unsupportedJson.provenance.freshness_status).toBe('UNAVAILABLE');
+    expect(unsupportedJson.unavailable_reason).toContain('AED');
+  });
+
+  it('GET /api/fx/correlations validates days and computes correlations on ECB series', async () => {
+    const badRes = await getCorrelations(
+      new NextRequest('http://localhost:3000/api/fx/correlations?base=USD&days=7')
+    );
+    expect(badRes.status).toBe(400);
+
+    const dates = Array.from({ length: 18 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`);
+    const ratesByDate: Record<string, Record<string, number>> = {};
+    dates.forEach((d, idx) => {
+      ratesByDate[d] = {
+        USD: 1.05 + (idx % 3) * 0.01 + idx * 0.002,
+        GBP: 0.85 + (idx % 3) * 0.008 + idx * 0.001,
+        INR: 88 + (idx % 2) * 0.4 + idx * 0.05,
+      };
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith('/currencies')) {
+          return makeJsonResponse({ USD: 'US Dollar', EUR: 'Euro', GBP: 'British Pound', INR: 'Indian Rupee' });
+        }
+        return makeJsonResponse({ rates: ratesByDate });
+      })
+    );
+
+    const res = await getCorrelations(
+      new NextRequest('http://localhost:3000/api/fx/correlations?base=USD&days=30')
+    );
+    expect(res.status).toBe(200);
+    const parsed = CorrelationsResponseSchema.safeParse(await res.json());
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.supported).toBe(true);
+      expect(parsed.data.pairs.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('GET /api/country/[iso3] and /governance validate ISO3, map World Bank, and normalize Wikidata', async () => {
+    const badCountry = await getCountry(new NextRequest('http://localhost:3000/api/country/12'), {
+      params: Promise.resolve({ iso3: '12' }),
+    });
+    expect(badCountry.status).toBe(400);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('world-countries')) {
+          return makeJsonResponse([
+            {
+              name: { common: 'United States', official: 'United States of America' },
+              cca3: 'USA',
+              cca2: 'US',
+              capital: ['Washington, D.C.'],
+              currencies: { USD: { name: 'United States dollar' } },
+              latlng: [38, -97],
+              region: 'Americas',
+              subregion: 'North America',
+            },
+          ]);
+        }
+        if (url.includes('api.worldbank.org')) {
+          return makeJsonResponse([
+            { page: 1 },
+            [
+              { date: '2025', value: null },
+              { date: '2024', value: 2.9 },
+            ],
+          ]);
+        }
+        if (url.includes('query.wikidata.org')) {
+          return makeJsonResponse({
+            results: {
+              bindings: [
+                {
+                  headStateLabel: { value: 'Donald Trump' },
+                  headGovLabel: { value: 'Donald Trump' },
+                  centralBankLabel: { value: 'Federal Reserve System' },
+                },
+              ],
+            },
+          });
+        }
+        return makeJsonResponse({}, 404);
+      })
+    );
+
+    const countryRes = await getCountry(
+      new NextRequest('http://localhost:3000/api/country/USA'),
+      { params: Promise.resolve({ iso3: 'USA' }) }
+    );
+    expect(countryRes.status).toBe(200);
+    const countryData = CountryProfileResponseSchema.parse(await countryRes.json());
+    expect(countryData.indicators.inflation_pct.year).toBe(2024);
+    expect(countryData.indicators.inflation_pct.value).toBe(2.9);
+
+    const govRes = await getGovernance(
+      new NextRequest('http://localhost:3000/api/country/USA/governance'),
+      { params: Promise.resolve({ iso3: 'USA' }) }
+    );
+    expect(govRes.status).toBe(200);
+    const govData = CountryGovernanceResponseSchema.parse(await govRes.json());
+    expect(govData.head_of_government).toBe('Same as Head of State');
+    expect(govData.central_bank).toBe('Federal Reserve System');
+  });
+});
