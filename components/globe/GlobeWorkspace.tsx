@@ -1,9 +1,23 @@
 'use client';
 
-import { Globe2, Info, Map as MapIcon, Search, X } from 'lucide-react';
+import {
+  Globe2,
+  Info,
+  Map as MapIcon,
+  Minus,
+  Plus,
+  RotateCcw,
+  Search,
+  X,
+} from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { Component, type ReactNode, useMemo, useState } from 'react';
-import { FlatMapFallback } from '@/components/globe/FlatMapFallback';
+import type { MapZoomCommand } from '@/components/globe/EarthCanvas';
+import {
+  FLAT_MAP_H,
+  FLAT_MAP_W,
+  FlatMapFallback,
+} from '@/components/globe/FlatMapFallback';
 import { GovernanceHudCard } from '@/components/leaders/GovernanceHudCard';
 import { Button } from '@/components/ui/button';
 import {
@@ -66,6 +80,8 @@ interface GlobeWorkspaceProps {
   onConvertFromAtlas: (currencyCode: string) => void;
 }
 
+const DEFAULT_2D_CENTER = { x: FLAT_MAP_W / 2, y: FLAT_MAP_H / 2 };
+
 export function GlobeWorkspace({
   mode,
   fromCurrency,
@@ -82,6 +98,9 @@ export function GlobeWorkspace({
   const [viewMode, setViewMode] = useState<'auto' | '3d' | '2d'>('auto');
   const [selectedIso3, setSelectedIso3] = useState<string | null>(null);
   const [leaderSearch, setLeaderSearch] = useState('');
+  const [zoomCommand, setZoomCommand] = useState<MapZoomCommand | null>(null);
+  const [zoom2D, setZoom2D] = useState(1);
+  const [center2D, setCenter2D] = useState(DEFAULT_2D_CENTER);
 
   const webglReady = useMemo(() => (isClient ? hasWebGL() : false), [isClient]);
   const isNarrowMobile = useMemo(
@@ -121,6 +140,25 @@ export function GlobeWorkspace({
 
   const features = geo?.features ?? [];
 
+  const issueZoom = (type: 'in' | 'out' | 'reset') => {
+    if (show2D) {
+      if (type === 'in') {
+        setZoom2D((z) => Math.min(4.5, Number((z * 1.4).toFixed(2))));
+      } else if (type === 'out') {
+        setZoom2D((z) => {
+          const next = Math.max(1, Number((z / 1.4).toFixed(2)));
+          if (next === 1) setCenter2D(DEFAULT_2D_CENTER);
+          return next;
+        });
+      } else {
+        setZoom2D(1);
+        setCenter2D(DEFAULT_2D_CENTER);
+      }
+      return;
+    }
+    setZoomCommand((prev) => ({ seq: (prev?.seq ?? 0) + 1, type }));
+  };
+
   const flatFallbackNode = (
     <FlatMapFallback
       features={features}
@@ -129,13 +167,16 @@ export function GlobeWorkspace({
       selectedIso3={selectedIso3}
       fromCountry={mode === 'converter' ? fromCountry : null}
       toCountry={mode === 'converter' ? toCountry : null}
+      zoom={zoom2D}
+      center={center2D}
+      onCenterChange={setCenter2D}
       onSelectIso3={setSelectedIso3}
     />
   );
 
   return (
     <div
-      className={`surface-elevated relative flex w-full flex-col overflow-hidden rounded-xl border border-border bg-[#dbe6ef] ${
+      className={`surface-elevated relative flex w-full flex-col overflow-hidden rounded-xl border border-border bg-[radial-gradient(circle_at_center,#eef4f8_0%,#d7e4ee_100%)] ${
         mode === 'leaders'
           ? 'h-[500px] sm:h-[560px] lg:h-[600px]'
           : 'h-[370px] sm:h-[440px] lg:h-[540px]'
@@ -202,25 +243,57 @@ export function GlobeWorkspace({
           </div>
         )}
 
-        <button
-          type="button"
-          data-testid="toggle-map-mode"
-          onClick={() => setViewMode(show2D ? '3d' : '2d')}
-          className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-border bg-white/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-xs backdrop-blur-sm transition-colors hover:bg-white"
-          title="Switch between 3D Earth and 2D Map"
-        >
-          {show2D ? (
-            <>
-              <Globe2 className="h-3.5 w-3.5 text-primary" />
-              <span>3D Globe</span>
-            </>
-          ) : (
-            <>
-              <MapIcon className="h-3.5 w-3.5 text-[#15803D]" />
-              <span>2D Map</span>
-            </>
-          )}
-        </button>
+        <div className="pointer-events-auto flex items-center gap-1.5">
+          <div className="flex items-center overflow-hidden rounded-lg border border-border bg-white/95 shadow-xs backdrop-blur-sm">
+            <button
+              type="button"
+              aria-label="Zoom in map"
+              onClick={() => issueZoom('in')}
+              className="p-1.5 text-foreground transition-colors hover:bg-secondary"
+              title="Zoom in"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Zoom out map"
+              onClick={() => issueZoom('out')}
+              className="border-x border-border p-1.5 text-foreground transition-colors hover:bg-secondary"
+              title="Zoom out"
+            >
+              <Minus className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Reset map view"
+              onClick={() => issueZoom('reset')}
+              className="p-1.5 text-foreground transition-colors hover:bg-secondary"
+              title="Reset view"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            data-testid="toggle-map-mode"
+            onClick={() => setViewMode(show2D ? '3d' : '2d')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-xs backdrop-blur-sm transition-colors hover:bg-white"
+            title="Switch between 3D Earth and 2D Map"
+          >
+            {show2D ? (
+              <>
+                <Globe2 className="h-3.5 w-3.5 text-primary" />
+                <span>3D Globe</span>
+              </>
+            ) : (
+              <>
+                <MapIcon className="h-3.5 w-3.5 text-[#15803D]" />
+                <span>2D Map</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Canvas / Fallback */}
@@ -242,6 +315,7 @@ export function GlobeWorkspace({
               fromCountry={mode === 'converter' ? fromCountry : null}
               toCountry={mode === 'converter' ? toCountry : null}
               focusCountry={selectedCountry ?? (mode === 'converter' ? fromCountry : null)}
+              zoomCommand={zoomCommand}
               onSelectIso3={setSelectedIso3}
             />
           </GlobeErrorBoundary>

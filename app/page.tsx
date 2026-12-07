@@ -6,6 +6,7 @@ import { ConverterCard } from '@/components/converter/ConverterCard';
 import { CountryDrawer } from '@/components/converter/CountryDrawer';
 import { CorrelationsView } from '@/components/correlations/CorrelationsView';
 import { GlobeWorkspace } from '@/components/globe/GlobeWorkspace';
+import { PowersBlocsView } from '@/components/institutions/PowersBlocsView';
 import { type ActiveTab, TopNav } from '@/components/layout/TopNav';
 
 export default function HomePage() {
@@ -71,15 +72,20 @@ export default function HomePage() {
           </div>
         ) : activeTab === 'compare' ? (
           <CountryCompareView />
-        ) : (
+        ) : activeTab === 'correlations' ? (
           <CorrelationsView onOpenPairChart={handleOpenPairChart} />
+        ) : (
+          <PowersBlocsView
+            onOpenCountryInfo={setDrawerIso3}
+            onConvertCurrency={handleConvertFromAtlas}
+          />
         )}
       </main>
 
       <footer className="border-t border-border/80 bg-white/60 py-3">
         <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-2 px-4 text-[11px] text-muted-foreground sm:px-6">
           <span>
-            BorderLess Global FX &amp; Macro Atlas &mdash; Spot rates, ECB history, World Bank indicators &amp; Wikidata governance.
+            BorderLess Global FX &amp; Macro Atlas &mdash; Spot rates, ECB history, World Bank &amp; IMF indicators, Wikidata governance &amp; official portals.
           </span>
           <span>
             Map boundaries: Survey of India (IND) &amp; Natural Earth 50m.

@@ -18,11 +18,14 @@ function resolveIso3(props) {
   return null;
 }
 
-function roundCoords(coords) {
-  if (typeof coords[0] === 'number') {
-    return [Number(coords[0].toFixed(3)), Number(coords[1].toFixed(3))];
+function signedArea(ring) {
+  let area = 0;
+  for (let i = 0; i < ring.length - 1; i++) {
+    const [x1, y1] = ring[i];
+    const [x2, y2] = ring[i + 1];
+    area += x1 * y2 - x2 * y1;
   }
-  return coords.map(roundCoords);
+  return area / 2;
 }
 
 function perpDist(pt, lineStart, lineEnd) {
@@ -60,8 +63,7 @@ function simplifyRing(ring, epsilon) {
     }
   }
 
-  const simplified = ring.filter((_, idx) => keep[idx] === 1);
-  return simplified.length >= 4 ? simplified : [];
+  return ring.filter((_, idx) => keep[idx] === 1);
 }
 
 function ringSpan(ring) {
@@ -78,16 +80,36 @@ function ringSpan(ring) {
   return { dx: maxX - minX, dy: maxY - minY, areaProxy: (maxX - minX) * (maxY - minY) };
 }
 
-function closeAndRound(outer) {
-  const first = outer[0];
-  const last = outer[outer.length - 1];
-  if (first[0] !== last[0] || first[1] !== last[1]) {
-    outer.push([first[0], first[1]]);
+function normalizeRing(rawRing, wantClockwise) {
+  const deduped = [];
+  for (const pt of rawRing) {
+    const rx = Number(pt[0].toFixed(3));
+    const ry = Number(pt[1].toFixed(3));
+    const prev = deduped[deduped.length - 1];
+    if (!prev || prev[0] !== rx || prev[1] !== ry) {
+      deduped.push([rx, ry]);
+    }
   }
-  return [roundCoords(outer)];
+  if (deduped.length < 3) return null;
+  const first = deduped[0];
+  const last = deduped[deduped.length - 1];
+  if (first[0] !== last[0] || first[1] !== last[1]) {
+    deduped.push([first[0], first[1]]);
+  }
+  if (deduped.length < 4) return null;
+
+  const area = signedArea(deduped);
+  if (Math.abs(area) < 1e-7) return null;
+
+  // d3-geo / three-conic-polygon-geometry expects clockwise outer rings (area < 0)
+  // and counter-clockwise inner holes (area > 0)
+  if ((wantClockwise && area > 0) || (!wantClockwise && area < 0)) {
+    deduped.reverse();
+  }
+  return deduped;
 }
 
-function simplifyGeometry(geometry, epsilon, minSpan) {
+function simplifyGeometry(geometry, epsilon, minSpan, keepHoles = false) {
   const polys =
     geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
 
@@ -105,16 +127,24 @@ function simplifyGeometry(geometry, epsilon, minSpan) {
     }
     if (span.dx < minSpan && span.dy < minSpan) continue;
 
-    const outer = simplifyRing(outerRaw, epsilon);
-    if (outer.length < 4) continue;
-    cleanedPolys.push(closeAndRound(outer));
+    const outer = normalizeRing(simplifyRing(outerRaw, epsilon), true);
+    if (!outer) continue;
+
+    const rings = [outer];
+    if (keepHoles && poly.length > 1) {
+      for (let h = 1; h < poly.length; h++) {
+        const hSpan = ringSpan(poly[h]);
+        if (hSpan.dx < minSpan && hSpan.dy < minSpan) continue;
+        const hole = normalizeRing(simplifyRing(poly[h], epsilon), false);
+        if (hole) rings.push(hole);
+      }
+    }
+    cleanedPolys.push(rings);
   }
 
   if (cleanedPolys.length === 0 && largestOuter) {
-    const fallback = simplifyRing(largestOuter, epsilon * 0.4);
-    if (fallback.length >= 4) {
-      cleanedPolys.push(closeAndRound(fallback));
-    }
+    const fallback = normalizeRing(simplifyRing(largestOuter, epsilon * 0.4), true);
+    if (fallback) cleanedPolys.push([fallback]);
   }
 
   return {
@@ -140,13 +170,13 @@ async function main() {
     throw new Error('Unexpected GeoJSON payload format');
   }
 
-  const indiaSoiGeometry = simplifyGeometry(indiaRaw.features[0].geometry, 0.028, 0.25);
+  const indiaSoiGeometry = simplifyGeometry(indiaRaw.features[0].geometry, 0.025, 0.25, true);
   const byIso3 = new Map();
 
   for (const feature of worldRaw.features) {
     const props = feature.properties ?? {};
     const iso3 = resolveIso3(props);
-    if (!iso3 || iso3 === 'ATA') continue;
+    if (!iso3 || iso3 === 'ATA' || iso3 === 'KAS') continue;
 
     if (iso3 === 'IND') {
       byIso3.set('IND', {
@@ -163,7 +193,7 @@ async function main() {
       continue;
     }
 
-    const simpGeom = simplifyGeometry(feature.geometry, 0.075, 0.25);
+    const simpGeom = simplifyGeometry(feature.geometry, 0.055, 0.25, false);
     if (simpGeom.coordinates.length === 0) continue;
 
     const existing = byIso3.get(iso3);
@@ -190,6 +220,17 @@ async function main() {
   }
 
   const normalizedFeatures = Array.from(byIso3.values());
+
+  let badWinding = 0;
+  for (const f of normalizedFeatures) {
+    for (const poly of f.geometry.coordinates) {
+      if (signedArea(poly[0]) >= 0) badWinding++;
+    }
+  }
+  if (badWinding > 0) {
+    throw new Error(`Found ${badWinding} polygons with non-clockwise outer rings`);
+  }
+
   const output = {
     type: 'FeatureCollection',
     features: normalizedFeatures,
@@ -199,14 +240,7 @@ async function main() {
   fs.writeFileSync(OUT_PATH, JSON.stringify(output) + '\n', 'utf8');
 
   const sizeKb = (fs.statSync(OUT_PATH).size / 1024).toFixed(1);
-  let maxIndLat = -Infinity;
-  for (const poly of indiaSoiGeometry.coordinates) {
-    for (const [, y] of poly[0]) {
-      if (y > maxIndLat) maxIndLat = y;
-    }
-  }
-  console.log(`Saved ${normalizedFeatures.length} unique countries to public/data/countries.geojson (${sizeKb} KB)`);
-  console.log(`IND polygons: ${indiaSoiGeometry.coordinates.length}, northernmost lat: ${maxIndLat.toFixed(2)}N`);
+  console.log(`Saved ${normalizedFeatures.length} unique countries to public/data/countries.geojson (${sizeKb} KB, badWinding=${badWinding})`);
 }
 
 main().catch((err) => {

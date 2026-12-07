@@ -193,6 +193,98 @@ export const CountryGovernanceResponseSchema = z.object({
 
 export type CountryGovernanceResponse = z.infer<typeof CountryGovernanceResponseSchema>;
 
+export const OfficialLinkSchema = z.object({
+  label: z.string(),
+  url: z.string(),
+  kind: z.enum([
+    'central_bank',
+    'government',
+    'head_of_state',
+    'head_of_gov',
+    'statistics',
+    'data_portal',
+    'treaty',
+  ]),
+});
+
+export type OfficialLinkItem = z.infer<typeof OfficialLinkSchema>;
+
+export const PowerSummarySchema = z.object({
+  iso3: Iso3Schema,
+  name: z.string(),
+  official_name: z.string(),
+  capital: z.string(),
+  flag_svg: z.string(),
+  role_summary: z.string(),
+  currency_code: z.string().nullable(),
+  rate_per_usd: z.string().nullable(),
+  central_bank: z.string(),
+  head_of_state: z.string(),
+  head_of_government: z.string(),
+  indicators: z.object({
+    gdp_usd: MacroIndicatorSchema,
+    gdp_per_capita_usd: MacroIndicatorSchema,
+    inflation_pct: MacroIndicatorSchema,
+    population: MacroIndicatorSchema,
+  }),
+  official_links: z.array(OfficialLinkSchema),
+  macro_source: z.string(),
+});
+
+export type PowerSummary = z.infer<typeof PowerSummarySchema>;
+
+export const BlocSummarySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  short_name: z.string(),
+  headquarters: z.string(),
+  summary: z.string(),
+  primary_currency: z.string().nullable(),
+  primary_rate_per_usd: z.string().nullable(),
+  member_iso3s: z.array(z.string()),
+  member_currencies: z.array(
+    z.object({
+      code: z.string(),
+      rate_per_usd: z.string().nullable(),
+    })
+  ),
+  macro_aggregate: z
+    .object({
+      gdp_usd: MacroIndicatorSchema,
+      gdp_per_capita_usd: MacroIndicatorSchema,
+      inflation_pct: MacroIndicatorSchema,
+      population: MacroIndicatorSchema,
+    })
+    .nullable(),
+  official_links: z.array(OfficialLinkSchema),
+});
+
+export type BlocSummary = z.infer<typeof BlocSummarySchema>;
+
+export const GlobalInstitutionSummarySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  short_name: z.string(),
+  headquarters: z.string(),
+  mandate: z.string(),
+  borderless_integration: z.string(),
+  official_links: z.array(OfficialLinkSchema),
+});
+
+export type GlobalInstitutionSummary = z.infer<typeof GlobalInstitutionSummarySchema>;
+
+export const InstitutionsDashboardResponseSchema = z.object({
+  powers: z.array(PowerSummarySchema),
+  blocs: z.array(BlocSummarySchema),
+  global_institutions: z.array(GlobalInstitutionSummarySchema),
+  fx_source: z.string(),
+  provenance: ProvenanceSchema,
+});
+
+export type InstitutionsDashboardResponse = z.infer<
+  typeof InstitutionsDashboardResponseSchema
+>;
+
 export const ApiErrorSchema = z.object({
   error: z.string(),
   details: z.string().optional(),

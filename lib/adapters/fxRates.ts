@@ -6,6 +6,7 @@ const FAWAZ_JSDELIVR_BASE =
   'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies';
 const FAWAZ_PAGES_BASE =
   'https://latest.currency-api.pages.dev/v1/currencies';
+const FRANKFURTER_LATEST_BASE = 'https://api.frankfurter.dev/v1/latest';
 
 function getCurrencyDisplayNames(): Intl.DisplayNames | null {
   try {
@@ -124,6 +125,51 @@ async function fetchFromFawazHost(
   };
 }
 
+async function fetchFromFrankfurterEcb(base: string): Promise<FxRatesResponse> {
+  const res = await fetch(
+    `${FRANKFURTER_LATEST_BASE}?base=${encodeURIComponent(base)}`,
+    {
+      signal: AbortSignal.timeout(8000),
+      cache: 'no-store',
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`Frankfurter ECB returned HTTP ${res.status}`);
+  }
+  const data = (await res.json()) as {
+    date?: string;
+    rates?: Record<string, number>;
+  };
+  if (!data.rates || typeof data.rates !== 'object') {
+    throw new Error('Frankfurter ECB missing rates map');
+  }
+
+  const rates: Record<string, string> = {};
+  for (const [rawCode, val] of Object.entries(data.rates)) {
+    const code = rawCode.toUpperCase();
+    if (/^[A-Z]{3}$/.test(code) && typeof val === 'number' && Number.isFinite(val) && val > 0) {
+      rates[code] = new Decimal(val).toString();
+    }
+  }
+  rates[base] = '1';
+
+  const observationDate =
+    typeof data.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.date)
+      ? data.date
+      : new Date().toISOString().slice(0, 10);
+
+  return {
+    base,
+    rates,
+    currencies: buildCurrencyNames(Object.keys(rates).sort()),
+    provenance: {
+      source: 'Frankfurter (ECB)',
+      observation_date: observationDate,
+      freshness_status: 'LIVE',
+    },
+  };
+}
+
 export async function fetchLiveSpotRates(base: string): Promise<FxRatesResponse> {
   const normalizedBase = base.toUpperCase();
   try {
@@ -132,7 +178,11 @@ export async function fetchLiveSpotRates(base: string): Promise<FxRatesResponse>
     try {
       return await fetchFromFawazHost(FAWAZ_JSDELIVR_BASE, normalizedBase);
     } catch {
-      return await fetchFromFawazHost(FAWAZ_PAGES_BASE, normalizedBase);
+      try {
+        return await fetchFromFawazHost(FAWAZ_PAGES_BASE, normalizedBase);
+      } catch {
+        return await fetchFromFrankfurterEcb(normalizedBase);
+      }
     }
   }
 }

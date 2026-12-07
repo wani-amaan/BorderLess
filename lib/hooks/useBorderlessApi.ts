@@ -13,6 +13,8 @@ import {
   FxHistoryResponseSchema,
   type FxRatesResponse,
   FxRatesResponseSchema,
+  type InstitutionsDashboardResponse,
+  InstitutionsDashboardResponseSchema,
 } from '@/lib/schemas';
 
 export function useCountriesGeo() {
@@ -105,5 +107,17 @@ export function useCountryGovernance(iso3: string | null) {
       if (!res.ok) throw new Error(`Governance error (${res.status})`);
       return CountryGovernanceResponseSchema.parse(await res.json());
     },
+  });
+}
+
+export function useInstitutionsDashboard() {
+  return useQuery<InstitutionsDashboardResponse>({
+    queryKey: ['institutions', 'dashboard'],
+    queryFn: async () => {
+      const res = await fetch('/api/institutions');
+      if (!res.ok) throw new Error(`Institutions error (${res.status})`);
+      return InstitutionsDashboardResponseSchema.parse(await res.json());
+    },
+    staleTime: 5 * 60 * 1000,
   });
 }

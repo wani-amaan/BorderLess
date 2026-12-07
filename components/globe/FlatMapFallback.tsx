@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { CountryMetaItem, GeoFeature } from '@/lib/data/geoCurrency';
 
 interface FlatMapFallbackProps {
@@ -10,15 +10,18 @@ interface FlatMapFallbackProps {
   selectedIso3: string | null;
   fromCountry: CountryMetaItem | null;
   toCountry: CountryMetaItem | null;
+  zoom: number;
+  center: { x: number; y: number };
+  onCenterChange: (next: { x: number; y: number }) => void;
   onSelectIso3: (iso3: string) => void;
 }
 
-const SVG_W = 1000;
-const SVG_H = 500;
+export const FLAT_MAP_W = 1000;
+export const FLAT_MAP_H = 500;
 
 function projectPoint(lng: number, lat: number): [number, number] {
-  const x = ((lng + 180) / 360) * SVG_W;
-  const y = ((90 - lat) / 180) * SVG_H;
+  const x = ((lng + 180) / 360) * FLAT_MAP_W;
+  const y = ((90 - lat) / 180) * FLAT_MAP_H;
   return [x, y];
 }
 
@@ -28,7 +31,7 @@ function ringsToPath(rings: number[][][]): string {
       if (ring.length === 0) return '';
       const commands = ring.map(([lng, lat], idx) => {
         const [x, y] = projectPoint(lng, lat);
-        return `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+        return `${idx === 0 ? 'M' : 'L'}${x.toFixed(2)},${y.toFixed(2)}`;
       });
       return `${commands.join(' ')} Z`;
     })
@@ -43,6 +46,12 @@ function featureToPath(feature: GeoFeature): string {
   return polys.map((poly) => ringsToPath(poly)).join(' ');
 }
 
+function zPriority(iso3: string): number {
+  if (iso3 === 'IND') return 1;
+  if (iso3 === 'NPL' || iso3 === 'BTN' || iso3 === 'BGD') return 2;
+  return 0;
+}
+
 export function FlatMapFallback({
   features,
   fromIso3,
@@ -50,21 +59,41 @@ export function FlatMapFallback({
   selectedIso3,
   fromCountry,
   toCountry,
+  zoom,
+  center,
+  onCenterChange,
   onSelectIso3,
 }: FlatMapFallbackProps) {
   const [hovered, setHovered] = useState<{ iso3: string; name: string } | null>(
     null
   );
+  const draggingRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    origCx: number;
+    origCy: number;
+    moved: boolean;
+  }>({
+    active: false,
+    startX: 0,
+    startY: 0,
+    origCx: FLAT_MAP_W / 2,
+    origCy: FLAT_MAP_H / 2,
+    moved: false,
+  });
+  const svgRef = useRef<SVGSVGElement | null>(null);
 
-  const projectedPaths = useMemo(
-    () =>
-      features.map((f) => ({
+  const projectedPaths = useMemo(() => {
+    return features
+      .map((f, idx) => ({
         iso3: f.properties.ISO_A3,
         name: f.properties.NAME,
         d: featureToPath(f),
-      })),
-    [features]
-  );
+        idx,
+      }))
+      .sort((a, b) => zPriority(a.iso3) - zPriority(b.iso3));
+  }, [features]);
 
   const arcPath = useMemo(() => {
     if (!fromCountry || !toCountry || fromCountry.iso3 === toCountry.iso3) {
@@ -85,14 +114,56 @@ export function FlatMapFallback({
     };
   }, [fromCountry, toCountry]);
 
+  const vbW = FLAT_MAP_W / zoom;
+  const vbH = FLAT_MAP_H / zoom;
+  const clampedCx = Math.max(vbW / 2, Math.min(FLAT_MAP_W - vbW / 2, center.x));
+  const clampedCy = Math.max(vbH / 2, Math.min(FLAT_MAP_H - vbH / 2, center.y));
+  const vbX = clampedCx - vbW / 2;
+  const vbY = clampedCy - vbH / 2;
+
   return (
     <div
       data-testid="flat-map-fallback"
-      className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#dbe6ef]"
+      className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#dbe6ef] select-none"
+      onPointerDown={(e) => {
+        if (zoom <= 1) {
+          draggingRef.current.moved = false;
+          return;
+        }
+        draggingRef.current = {
+          active: true,
+          startX: e.clientX,
+          startY: e.clientY,
+          origCx: clampedCx,
+          origCy: clampedCy,
+          moved: false,
+        };
+      }}
+      onPointerMove={(e) => {
+        if (!draggingRef.current.active || !svgRef.current) return;
+        const dxPx = e.clientX - draggingRef.current.startX;
+        const dyPx = e.clientY - draggingRef.current.startY;
+        if (Math.hypot(dxPx, dyPx) > 4) draggingRef.current.moved = true;
+        const rect = svgRef.current.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const dxSvg = (dxPx / rect.width) * vbW;
+        const dySvg = (dyPx / rect.height) * vbH;
+        onCenterChange({
+          x: Math.max(vbW / 2, Math.min(FLAT_MAP_W - vbW / 2, draggingRef.current.origCx - dxSvg)),
+          y: Math.max(vbH / 2, Math.min(FLAT_MAP_H - vbH / 2, draggingRef.current.origCy - dySvg)),
+        });
+      }}
+      onPointerUp={() => {
+        draggingRef.current.active = false;
+      }}
+      onPointerLeave={() => {
+        draggingRef.current.active = false;
+      }}
     >
       <svg
-        viewBox={`0 0 ${SVG_W} ${SVG_H}`}
-        className="h-full w-full"
+        ref={svgRef}
+        viewBox={`${vbX.toFixed(2)} ${vbY.toFixed(2)} ${vbW.toFixed(2)} ${vbH.toFixed(2)}`}
+        className={`h-full w-full ${zoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
         role="img"
         aria-label="Interactive 2D world map"
         shapeRendering="geometricPrecision"
@@ -104,7 +175,7 @@ export function FlatMapFallback({
           </linearGradient>
         </defs>
 
-        <rect width={SVG_W} height={SVG_H} fill="#dbe6ef" />
+        <rect width={FLAT_MAP_W} height={FLAT_MAP_H} fill="#dbe6ef" />
 
         {[-60, -30, 0, 30, 60].map((lat) => {
           const [, y] = projectPoint(0, lat);
@@ -113,7 +184,7 @@ export function FlatMapFallback({
               key={`lat-${lat}`}
               x1={0}
               y1={y}
-              x2={SVG_W}
+              x2={FLAT_MAP_W}
               y2={y}
               stroke="rgba(15, 76, 92, 0.1)"
               strokeWidth={0.75}
@@ -123,18 +194,18 @@ export function FlatMapFallback({
         })}
 
         <g>
-          {projectedPaths.map((country, idx) => {
+          {projectedPaths.map((country) => {
             const isSelected = country.iso3 === selectedIso3;
             const isFrom = country.iso3 === fromIso3;
             const isTo = country.iso3 === toIso3;
             const isHover = hovered?.iso3 === country.iso3;
 
-            let fill = '#ECE8DF';
+            let fill = '#FAF8F2';
             let stroke = '#5A6772';
             let strokeWidth = 0.7;
 
             if (isHover) {
-              fill = '#C8D6E0';
+              fill = '#D0DDE7';
               stroke = '#1E293B';
               strokeWidth = 1.05;
             }
@@ -149,16 +220,17 @@ export function FlatMapFallback({
               strokeWidth = 1.0;
             }
             if (isSelected) {
-              fill = '#B45309';
+              fill = '#C26A1B';
               stroke = '#78350F';
               strokeWidth = 1.15;
             }
 
             return (
               <path
-                key={`${country.iso3}-${idx}`}
+                key={`${country.iso3}-${country.idx}`}
                 d={country.d}
                 fill={fill}
+                fillRule="evenodd"
                 stroke={stroke}
                 strokeWidth={strokeWidth}
                 strokeLinejoin="round"
@@ -170,7 +242,10 @@ export function FlatMapFallback({
                   setHovered({ iso3: country.iso3, name: country.name })
                 }
                 onMouseLeave={() => setHovered(null)}
-                onClick={() => onSelectIso3(country.iso3)}
+                onClick={() => {
+                  if (draggingRef.current.moved) return;
+                  onSelectIso3(country.iso3);
+                }}
               />
             );
           })}

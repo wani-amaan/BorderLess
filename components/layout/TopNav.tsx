@@ -1,8 +1,13 @@
 'use client';
 
-import { Globe2, Landmark, Network, Scale } from 'lucide-react';
+import { Building2, Globe2, Landmark, Network, Scale } from 'lucide-react';
 
-export type ActiveTab = 'converter' | 'leaders' | 'compare' | 'correlations';
+export type ActiveTab =
+  | 'converter'
+  | 'leaders'
+  | 'compare'
+  | 'correlations'
+  | 'institutions';
 
 interface TopNavProps {
   activeTab: ActiveTab;
@@ -15,6 +20,7 @@ export function TopNav({ activeTab, onTabChange }: TopNavProps) {
     { id: 'leaders', label: 'Leaders & Banks', icon: Landmark },
     { id: 'compare', label: 'Compare Countries', icon: Scale },
     { id: 'correlations', label: 'Correlations', icon: Network },
+    { id: 'institutions', label: 'Powers & Blocs', icon: Building2 },
   ];
 
   return (

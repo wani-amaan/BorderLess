@@ -5,6 +5,7 @@ import { GET as getGovernance } from '@/app/api/country/[iso3]/governance/route'
 import { GET as getCorrelations } from '@/app/api/fx/correlations/route';
 import { GET as getHistory } from '@/app/api/fx/history/route';
 import { GET as getRates } from '@/app/api/fx/rates/route';
+import { GET as getInstitutions } from '@/app/api/institutions/route';
 import { getSupabaseAdmin } from '@/lib/db/supabase';
 import {
   CorrelationsResponseSchema,
@@ -12,6 +13,7 @@ import {
   CountryProfileResponseSchema,
   FxHistoryResponseSchema,
   FxRatesResponseSchema,
+  InstitutionsDashboardResponseSchema,
 } from '@/lib/schemas';
 
 vi.mock('@/lib/db/supabase', () => ({
@@ -67,6 +69,29 @@ describe('API routes integration', () => {
       expect(parsed.data.provenance.source).toBe('Fawazahmed0 Currency API');
       expect(parsed.data.provenance.freshness_status).toBe('LIVE');
     }
+  });
+
+  it('GET /api/fx/rates falls back to Frankfurter ECB when Open ER and Fawaz both fail', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('api.frankfurter.dev')) {
+          return makeJsonResponse({
+            base: 'USD',
+            date: '2026-12-05',
+            rates: { EUR: 0.94, INR: 84.4 },
+          });
+        }
+        return makeJsonResponse({ error: 'down' }, 503);
+      })
+    );
+
+    const res = await getRates(new NextRequest('http://localhost:3000/api/fx/rates?base=USD'));
+    expect(res.status).toBe(200);
+    const parsed = FxRatesResponseSchema.parse(await res.json());
+    expect(parsed.provenance.source).toBe('Frankfurter (ECB)');
+    expect(parsed.rates.EUR).toBe('0.94');
   });
 
   it('GET /api/fx/rates serves CACHED response from Supabase without upstream fetch', async () => {
@@ -165,7 +190,7 @@ describe('API routes integration', () => {
     }
   });
 
-  it('GET /api/country/[iso3] and /governance validate ISO3, map World Bank, and normalize Wikidata', async () => {
+  it('GET /api/country/[iso3] and /governance validate ISO3, map World Bank + IMF fallback, and normalize Wikidata', async () => {
     const badCountry = await getCountry(new NextRequest('http://localhost:3000/api/country/12'), {
       params: Promise.resolve({ iso3: '12' }),
     });
@@ -187,7 +212,25 @@ describe('API routes integration', () => {
               region: 'Americas',
               subregion: 'North America',
             },
+            {
+              name: { common: 'India', official: 'Republic of India' },
+              cca3: 'IND',
+              cca2: 'IN',
+              capital: ['New Delhi'],
+              currencies: { INR: { name: 'Indian rupee' } },
+              latlng: [20, 77],
+              region: 'Asia',
+              subregion: 'Southern Asia',
+            },
           ]);
+        }
+        if (url.includes('api.worldbank.org') && url.includes('/IND/indicator/FP.CPI.TOTL.ZG')) {
+          return makeJsonResponse([{ page: 1 }, [{ date: '2025', value: null }]]);
+        }
+        if (url.includes('imf.org/external/datamapper/api/v1/PCPIPCH/IND')) {
+          return makeJsonResponse({
+            values: { PCPIPCH: { IND: { '2024': 4.7 } } },
+          });
         }
         if (url.includes('api.worldbank.org')) {
           return makeJsonResponse([
@@ -227,6 +270,15 @@ describe('API routes integration', () => {
     expect(countryData.indicators.inflation_pct.year).toBe(2024);
     expect(countryData.indicators.inflation_pct.value).toBe(2.9);
 
+    const indiaRes = await getCountry(
+      new NextRequest('http://localhost:3000/api/country/IND'),
+      { params: Promise.resolve({ iso3: 'IND' }) }
+    );
+    expect(indiaRes.status).toBe(200);
+    const indiaData = CountryProfileResponseSchema.parse(await indiaRes.json());
+    expect(indiaData.indicators.inflation_pct.value).toBe(4.7);
+    expect(indiaData.indicators.inflation_pct.source).toBe('IMF DataMapper');
+
     const govRes = await getGovernance(
       new NextRequest('http://localhost:3000/api/country/USA/governance'),
       { params: Promise.resolve({ iso3: 'USA' }) }
@@ -237,5 +289,63 @@ describe('API routes integration', () => {
     expect(govData.central_bank).toBe('Federal Reserve System');
     expect(govData.head_of_state_office_url).toBe('https://www.whitehouse.gov/');
     expect(govData.central_bank_url).toBe('https://www.federalreserve.gov/');
+  });
+
+  it('GET /api/institutions aggregates major powers, blocs (EU, ASEAN, BRICS+), and UN/ICJ portals', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('open.er-api.com')) {
+          return makeJsonResponse({
+            result: 'success',
+            time_last_update_unix: 1796600000,
+            rates: { USD: 1, INR: 84.5, EUR: 0.92, CNY: 7.2, GBP: 0.78, JPY: 151.2 },
+          });
+        }
+        if (url.includes('world-countries')) {
+          return makeJsonResponse([
+            {
+              name: { common: 'India', official: 'Republic of India' },
+              cca3: 'IND',
+              cca2: 'IN',
+              capital: ['New Delhi'],
+              currencies: { INR: { name: 'Indian rupee' } },
+              latlng: [20, 77],
+            },
+            {
+              name: { common: 'United States', official: 'United States of America' },
+              cca3: 'USA',
+              cca2: 'US',
+              capital: ['Washington, D.C.'],
+              currencies: { USD: { name: 'United States dollar' } },
+              latlng: [38, -97],
+            },
+          ]);
+        }
+        if (url.includes('api.worldbank.org')) {
+          return makeJsonResponse([{ page: 1 }, [{ date: '2024', value: 1234.5 }]]);
+        }
+        if (url.includes('query.wikidata.org')) {
+          return makeJsonResponse({ results: { bindings: [] } });
+        }
+        return makeJsonResponse({}, 404);
+      })
+    );
+
+    const res = await getInstitutions();
+    expect(res.status).toBe(200);
+    const data = InstitutionsDashboardResponseSchema.parse(await res.json());
+
+    const india = data.powers.find((p) => p.iso3 === 'IND');
+    expect(india).toBeDefined();
+    expect(india?.official_links.some((l) => l.url === 'https://www.rbi.org.in/')).toBe(true);
+    expect(india?.rate_per_usd).toBe('84.5');
+
+    expect(data.blocs.some((b) => b.id === 'EU')).toBe(true);
+    expect(data.blocs.some((b) => b.id === 'ASEAN')).toBe(true);
+    expect(data.blocs.some((b) => b.id === 'BRICS')).toBe(true);
+    expect(data.global_institutions.some((g) => g.id === 'UN')).toBe(true);
+    expect(data.global_institutions.some((g) => g.id === 'ICJ')).toBe(true);
   });
 });
