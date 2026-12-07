@@ -1,16 +1,31 @@
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { IBM_Plex_Mono, Newsreader, Plus_Jakarta_Sans } from 'next/font/google';
 import { QueryProvider } from '@/components/providers/QueryProvider';
 import { cn } from '@/lib/utils';
 import './globals.css';
 
-const geist = Geist({ subsets: ['latin'], variable: '--font-sans' });
-const fontMono = Geist_Mono({ subsets: ['latin'], variable: '--font-mono' });
+const fontDisplay = Newsreader({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-display',
+});
+
+const fontSans = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sans',
+});
+
+const fontMono = IBM_Plex_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-mono',
+});
 
 export const metadata: Metadata = {
-  title: 'BorderLess — Global Currency Converter & 3D Country Explorer',
+  title: 'BorderLess \u2014 Global FX & Macro Atlas',
   description:
-    'Convert 160+ world currencies on an interactive 3D Earth with live macro data, historical charts, central banks, and currency correlations.',
+    'Convert 160+ world currencies on an interactive 3D Earth with live macro indicators, central banks, and currency correlations.',
 };
 
 export default function RootLayout({
@@ -21,9 +36,14 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={cn('dark antialiased', fontMono.variable, 'font-sans', geist.variable)}
+      className={cn(
+        'antialiased',
+        fontDisplay.variable,
+        fontSans.variable,
+        fontMono.variable
+      )}
     >
-      <body className="min-h-screen bg-background text-foreground">
+      <body className="min-h-screen bg-background text-foreground selection:bg-primary/15 selection:text-primary">
         <QueryProvider>{children}</QueryProvider>
       </body>
     </html>

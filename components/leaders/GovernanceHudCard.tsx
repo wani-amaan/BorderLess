@@ -1,6 +1,13 @@
 'use client';
 
-import { ArrowRightLeft, Building2, Crown, Landmark, X } from 'lucide-react';
+import {
+  ArrowRightLeft,
+  Building2,
+  Crown,
+  ExternalLink,
+  Landmark,
+  X,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { CountryMetaItem } from '@/lib/data/geoCurrency';
 import {
@@ -13,6 +20,11 @@ interface GovernanceHudCardProps {
   country: CountryMetaItem;
   onClose: () => void;
   onConvertCurrency: (currencyCode: string) => void;
+}
+
+interface OfficialLinkItem {
+  label: string;
+  href: string;
 }
 
 export function GovernanceHudCard({
@@ -38,29 +50,44 @@ export function GovernanceHudCard({
       ? `https://flagcdn.com/${country.cca2.toLowerCase()}.svg`
       : '');
 
+  const officialLinks: OfficialLinkItem[] = [];
+  const seenHrefs = new Set<string>();
+  const addLink = (label: string, href?: string | null) => {
+    if (!href) return;
+    const normalized = href.replace(/\/+$/, '').toLowerCase();
+    if (seenHrefs.has(normalized)) return;
+    seenHrefs.add(normalized);
+    officialLinks.push({ label, href });
+  };
+
+  addLink('Head of State Office', gov?.head_of_state_office_url);
+  addLink('Head of Gov. Office', gov?.head_of_government_office_url);
+  addLink('Government Portal', gov?.government_url);
+  addLink('Central Bank Website', gov?.central_bank_url);
+
   return (
     <div
       data-testid="governance-hud-card"
-      className="pointer-events-auto w-full max-w-sm rounded-2xl border border-cyan-500/30 bg-slate-950/88 p-4 shadow-2xl backdrop-blur-xl"
+      className="pointer-events-auto w-full max-w-sm rounded-xl border border-border bg-white/96 p-4 shadow-xl backdrop-blur-md"
     >
-      <div className="flex items-start justify-between gap-3 border-b border-border/80 pb-3">
+      <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
         <div className="flex items-center gap-3">
           {flagSrc && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={flagSrc}
               alt={`${country.name} flag`}
-              className="h-8 w-12 rounded border border-border object-cover"
+              className="h-8 w-12 rounded border border-border object-cover shadow-2xs"
             />
           )}
           <div className="min-w-0">
-            <h3 className="truncate text-base font-semibold text-foreground">
+            <h3 className="font-display truncate text-lg font-medium text-foreground">
               {profile?.name ?? country.name}
             </h3>
             <p className="truncate text-xs text-muted-foreground">
               {profile?.official_name ?? country.iso3}
               {profile?.capital && profile.capital !== 'N/A'
-                ? ` • ${profile.capital}`
+                ? ` \u2022 ${profile.capital}`
                 : ''}
             </p>
           </div>
@@ -70,24 +97,26 @@ export function GovernanceHudCard({
           type="button"
           aria-label="Close governance card"
           onClick={onClose}
-          className="rounded-lg p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
+          className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
       {isLoading ? (
-        <div className="py-6 text-center text-xs text-muted-foreground">
-          Querying Wikidata & country atlas...
+        <div className="mt-3 space-y-2">
+          {[0, 1, 2].map((idx) => (
+            <div key={idx} className="h-12 animate-pulse rounded-lg bg-[#f6f4ee]" />
+          ))}
         </div>
       ) : isError ? (
-        <div className="py-5 text-center text-xs text-amber-300">
+        <div className="mt-3 rounded-lg border border-amber-600/25 bg-amber-50 p-4 text-center text-xs text-amber-800">
           Unable to load Wikidata governance details right now.
         </div>
       ) : (
-        <div className="mt-3 space-y-2.5 text-xs">
-          <div className="flex items-start gap-2.5 rounded-xl border border-border/70 bg-secondary/40 p-2.5">
-            <Crown className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+        <div className="mt-3 space-y-2 text-xs">
+          <div className="flex items-start gap-2.5 rounded-lg border border-border/80 bg-[#f8f6f1] p-2.5">
+            <Crown className="mt-0.5 h-4 w-4 shrink-0 text-[#b45309]" />
             <div className="min-w-0">
               <div className="text-[11px] text-muted-foreground">Head of State</div>
               <div className="font-medium text-foreground">
@@ -96,8 +125,8 @@ export function GovernanceHudCard({
             </div>
           </div>
 
-          <div className="flex items-start gap-2.5 rounded-xl border border-border/70 bg-secondary/40 p-2.5">
-            <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300" />
+          <div className="flex items-start gap-2.5 rounded-lg border border-border/80 bg-[#f8f6f1] p-2.5">
+            <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             <div className="min-w-0">
               <div className="text-[11px] text-muted-foreground">
                 Head of Government
@@ -108,8 +137,8 @@ export function GovernanceHudCard({
             </div>
           </div>
 
-          <div className="flex items-start gap-2.5 rounded-xl border border-border/70 bg-secondary/40 p-2.5">
-            <Landmark className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+          <div className="flex items-start gap-2.5 rounded-lg border border-border/80 bg-[#f8f6f1] p-2.5">
+            <Landmark className="mt-0.5 h-4 w-4 shrink-0 text-[#15803d]" />
             <div className="min-w-0">
               <div className="text-[11px] text-muted-foreground">Central Bank</div>
               <div className="font-medium text-foreground">
@@ -118,15 +147,40 @@ export function GovernanceHudCard({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-cyan-500/20 bg-slate-900/70 px-3 py-2">
+          {officialLinks.length > 0 && (
+            <div
+              data-testid="governance-official-links"
+              className="rounded-lg border border-border/80 bg-[#f8f6f1] p-2.5"
+            >
+              <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">
+                Official Websites
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {officialLinks.map((item) => (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-md border border-border bg-white px-2 py-1 text-[11px] font-medium text-primary transition-colors hover:border-primary/40 hover:bg-accent"
+                  >
+                    <span>{item.label}</span>
+                    <ExternalLink className="h-3 w-3 shrink-0" />
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/20 bg-[#f6f4ee] px-3 py-2">
             <div>
               <div className="text-[11px] text-muted-foreground">
                 Official Currency
               </div>
-              <div className="font-mono text-xs font-semibold text-cyan-300">
+              <div className="font-mono text-xs font-semibold text-primary tabular-nums">
                 {currencyCode ?? 'N/A'}
                 {rateVsUsd
-                  ? ` • 1 USD = ${Number(rateVsUsd).toFixed(4)} ${currencyCode}`
+                  ? ` \u2022 1 USD = ${Number(rateVsUsd).toFixed(4)} ${currencyCode}`
                   : ''}
               </div>
             </div>
@@ -143,9 +197,9 @@ export function GovernanceHudCard({
             )}
           </div>
 
-          <div className="pt-1 text-[11px] text-muted-foreground">
-            Source: {gov?.provenance.source ?? 'Wikidata SPARQL'} / World Countries •{' '}
-            {gov?.provenance.observation_date ?? 'N/A'} •{' '}
+          <div className="pt-1 font-mono text-[10px] text-muted-foreground">
+            Source: {gov?.provenance.source ?? 'Wikidata SPARQL'} / World Countries &bull;{' '}
+            {gov?.provenance.observation_date ?? 'N/A'} &bull;{' '}
             {gov?.provenance.freshness_status ?? 'UNAVAILABLE'}
           </div>
         </div>

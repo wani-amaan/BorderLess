@@ -127,6 +127,10 @@ function makeGovernance(iso3: string) {
       head_of_state: 'Donald Trump',
       head_of_government: 'Same as Head of State',
       central_bank: 'Federal Reserve System',
+      government_url: 'https://www.usa.gov/',
+      head_of_state_office_url: 'https://www.whitehouse.gov/',
+      head_of_government_office_url: null,
+      central_bank_url: 'https://www.federalreserve.gov/',
       provenance: {
         source: 'Wikidata SPARQL',
         observation_date: '2026-12-06',
@@ -138,6 +142,10 @@ function makeGovernance(iso3: string) {
       head_of_state: 'Frank-Walter Steinmeier',
       head_of_government: 'Friedrich Merz',
       central_bank: 'Deutsche Bundesbank',
+      government_url: 'https://www.bundesregierung.de/',
+      head_of_state_office_url: 'https://www.bundespraesident.de/',
+      head_of_government_office_url: 'https://www.bundeskanzler.de/',
+      central_bank_url: 'https://www.bundesbank.de/',
       provenance: {
         source: 'Wikidata SPARQL',
         observation_date: '2026-12-06',
@@ -149,6 +157,10 @@ function makeGovernance(iso3: string) {
       head_of_state: 'Naruhito',
       head_of_government: 'Not listed in Wikidata',
       central_bank: 'Bank of Japan',
+      government_url: null,
+      head_of_state_office_url: null,
+      head_of_government_office_url: null,
+      central_bank_url: 'https://www.boj.or.jp/',
       provenance: {
         source: 'Wikidata SPARQL',
         observation_date: '2026-12-06',
@@ -181,7 +193,7 @@ function makeCorrelations(base: string, days: number) {
         { a: 'USD', b: 'EUR', pearson_r: -0.512, overlap_days: 60 },
         { a: 'USD', b: 'USD', pearson_r: 1, overlap_days: 60 },
       ],
-      note: 'Shows historical daily-return co-movement — correlation does not imply causation.',
+      note: 'Shows historical daily-return co-movement \u2014 correlation does not imply causation.',
       provenance: {
         source: 'Frankfurter (ECB)',
         observation_date: '2026-12-06',
@@ -211,7 +223,7 @@ function makeCorrelations(base: string, days: number) {
       { a: 'EUR', b: 'USD', pearson_r: eurCorr, overlap_days: 62 },
       { a: 'EUR', b: 'EUR', pearson_r: 1, overlap_days: 62 },
     ],
-    note: 'Shows historical daily-return co-movement — correlation does not imply causation.',
+    note: 'Shows historical daily-return co-movement \u2014 correlation does not imply causation.',
     provenance: {
       source: 'Frankfurter (ECB)',
       observation_date: '2026-12-06',
@@ -289,7 +301,7 @@ test('Leaders & Banks atlas and Currency Correlations work end-to-end', async ({
   // 1. Switch to Leaders & Banks tab
   await page.getByRole('button', { name: 'Leaders & Banks' }).click();
 
-  // Search for United States -> verify "Same as Head of State" and Federal Reserve System
+  // Search for United States -> verify "Same as Head of State", Federal Reserve System, and official links
   const searchInput = page.getByLabel('Jump to country on Leaders & Banks atlas');
   await searchInput.fill('United States');
   await page.getByRole('button', { name: /United States\s+USA/i }).click();
@@ -299,6 +311,17 @@ test('Leaders & Banks atlas and Currency Correlations work end-to-end', async ({
   await expect(hud).toContainText('Donald Trump');
   await expect(hud).toContainText('Same as Head of State');
   await expect(hud).toContainText('Federal Reserve System');
+
+  const linksBox = hud.getByTestId('governance-official-links');
+  await expect(linksBox).toBeVisible();
+  await expect(linksBox.getByRole('link', { name: 'Head of State Office' })).toHaveAttribute(
+    'href',
+    'https://www.whitehouse.gov/'
+  );
+  await expect(linksBox.getByRole('link', { name: 'Central Bank Website' })).toHaveAttribute(
+    'href',
+    'https://www.federalreserve.gov/'
+  );
 
   // Search for Japan -> verify "Not listed in Wikidata" fallback
   await searchInput.fill('Japan');

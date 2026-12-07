@@ -13,11 +13,6 @@ export async function GET() {
       supabase_configured: Boolean(
         process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
       ),
-      ai_providers_configured: [
-        process.env.GEMINI_API_KEY ? 'gemini' : null,
-        process.env.GROQ_API_KEY ? 'groq' : null,
-        process.env.OPENROUTER_API_KEY ? 'openrouter' : null,
-      ].filter((provider): provider is string => provider !== null),
     },
   });
 

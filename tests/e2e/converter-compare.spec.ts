@@ -181,7 +181,7 @@ test('Converter & Globe, 2D map country click, Country Drawer, and Compare Count
           to,
           days,
           supported: false,
-          unavailable_reason: 'Historical chart unavailable for AED — spot rate only.',
+          unavailable_reason: 'Historical chart unavailable for AED \u2014 spot rate only.',
           series: [],
           stats: null,
           provenance: {
@@ -229,33 +229,28 @@ test('Converter & Globe, 2D map country click, Country Drawer, and Compare Count
 
   await page.goto('/');
 
-  // 1. Intro banner visible and dismissible
-  const banner = page.getByTestId('intro-banner');
-  await expect(banner).toBeVisible();
-  await page.getByTestId('dismiss-intro-banner').click();
-  await expect(banner).toBeHidden();
-
-  // 2. Default USD -> INR calculation (100 * 84.25 = 8425.0000)
+  // 1. Default USD -> INR calculation (100 * 84.25 = 8425.0000)
   await expect(page.getByTestId('fx-converted-output')).toContainText('8425.0000');
 
-  // 3. Swap currencies (INR -> USD)
+  // 2. Swap currencies (INR -> USD)
   await page.getByTestId('fx-swap-button').click();
   await expect(page.getByTestId('fx-converted-output')).toContainText('1.1869');
 
-  // 4. Select unsupported AED and check honest historical notice
+  // 3. Select unsupported AED and check honest historical notice
   await page.getByTestId('currency-select-to').click();
   await page.getByLabel('Search To currency').fill('AED');
   await page.getByRole('option', { name: /AED/ }).click();
   await expect(page.getByTestId('fx-history-unavailable')).toContainText(
-    'Historical chart unavailable for this currency — spot rate only'
+    'Historical chart unavailable for this currency \u2014 spot rate only'
   );
 
-  // 5. Ensure 2D map works (with FRA & NOR present), click Germany (DEU), Set as From -> EUR, and open Country Drawer
+  // 4. Ensure 2D map works (with IND, FRA & NOR present), click Germany (DEU), Set as From -> EUR, and open Country Drawer
   const flatMap = page.getByTestId('flat-map-fallback');
   if (!(await flatMap.isVisible())) {
     await page.getByTestId('toggle-map-mode').click();
   }
   await expect(flatMap).toBeVisible();
+  await expect(page.getByTestId('map-country-IND')).toBeAttached();
   await expect(page.getByTestId('map-country-FRA')).toBeAttached();
   await expect(page.getByTestId('map-country-NOR')).toBeAttached();
   await page.getByTestId('map-country-DEU').click();
@@ -274,7 +269,7 @@ test('Converter & Globe, 2D map country click, Country Drawer, and Compare Count
   await drawer.getByRole('button', { name: 'Close country drawer' }).click();
   await expect(drawer).toBeHidden();
 
-  // 6. Switch to Compare Countries tab and verify side-by-side table
+  // 5. Switch to Compare Countries tab and verify side-by-side table
   await page.getByRole('button', { name: 'Compare Countries' }).click();
   const compareView = page.getByTestId('compare-countries-view');
   await expect(compareView).toBeVisible();

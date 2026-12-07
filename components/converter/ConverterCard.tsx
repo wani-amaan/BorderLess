@@ -75,18 +75,18 @@ export function ConverterCard({
   return (
     <section
       aria-label="Currency converter"
-      className="flex flex-col rounded-2xl border border-border bg-card/90 p-5 shadow-xl"
+      className="surface-elevated flex flex-col rounded-xl border border-border bg-card p-5"
     >
-      <div className="mb-4 flex items-center justify-between gap-2">
+      <div className="mb-4 flex items-start justify-between gap-2 border-b border-border/80 pb-3.5">
         <div>
-          <h2 className="text-base font-semibold text-foreground">
+          <h2 className="font-display text-xl font-medium text-foreground">
             Currency Converter
           </h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
             {ratesData?.provenance
-              ? `${ratesData.provenance.source} • ${
+              ? `${ratesData.provenance.source} \u2022 ${
                   ratesData.provenance.observation_date ?? 'N/A'
-                } • ${ratesData.provenance.freshness_status}`
+                } \u2022 ${ratesData.provenance.freshness_status}`
               : 'Loading live rates...'}
           </p>
         </div>
@@ -97,19 +97,19 @@ export function ConverterCard({
           aria-label="Toggle favorite currency pair"
           className={`rounded-lg border p-2 transition-colors ${
             favActive
-              ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-              : 'border-border bg-secondary/50 text-muted-foreground hover:text-foreground'
+              ? 'border-amber-500/40 bg-amber-50 text-[#B45309]'
+              : 'border-border bg-[#f8f6f1] text-muted-foreground hover:bg-[#efece4] hover:text-foreground'
           }`}
         >
-          <Star className={`h-4 w-4 ${favActive ? 'fill-amber-300' : ''}`} />
+          <Star className={`h-4 w-4 ${favActive ? 'fill-[#B45309]' : ''}`} />
         </button>
       </div>
 
       {/* Amount */}
-      <div className="mb-3">
+      <div className="mb-3.5">
         <label
           htmlFor="fx-amount-input"
-          className="mb-1.5 block text-xs font-medium text-muted-foreground"
+          className="mb-1.5 block text-[11px] font-medium tracking-wide text-muted-foreground uppercase"
         >
           Amount ({from})
         </label>
@@ -121,7 +121,7 @@ export function ConverterCard({
           step="any"
           value={amountInput}
           onChange={(e) => setAmountInput(e.target.value)}
-          className="w-full rounded-xl border border-input bg-secondary/60 px-3.5 py-2.5 font-mono text-lg font-semibold text-foreground focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+          className="w-full rounded-lg border border-input bg-[#f8f6f1] px-3.5 py-2.5 font-mono text-lg font-semibold text-foreground tabular-nums transition-colors focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/20 focus:outline-none"
         />
       </div>
 
@@ -146,7 +146,7 @@ export function ConverterCard({
             recordPair(to, from);
           }}
           aria-label="Swap currencies"
-          className="flex h-10 w-full items-center justify-center rounded-xl border border-border bg-secondary/70 text-cyan-300 transition-colors hover:border-cyan-500/40 hover:bg-secondary sm:w-10"
+          className="flex h-10 w-full items-center justify-center rounded-lg border border-border bg-[#f8f6f1] text-primary transition-colors hover:border-primary/45 hover:bg-accent sm:w-10"
         >
           <ArrowLeftRight className="h-4 w-4" />
         </button>
@@ -166,35 +166,39 @@ export function ConverterCard({
       {/* Result Readout */}
       <div
         data-testid="fx-converted-output"
-        className="mt-4 rounded-xl border border-cyan-500/20 bg-slate-950/70 p-4"
+        className="mt-4 rounded-xl border border-primary/20 bg-[#f6f4ee] p-4"
       >
         {isLoading ? (
-          <div className="text-sm text-muted-foreground">Fetching spot rate...</div>
+          <div className="space-y-2 py-1">
+            <div className="h-3 w-24 animate-pulse rounded bg-white" />
+            <div className="h-8 w-44 animate-pulse rounded bg-white" />
+          </div>
         ) : isError ? (
-          <div className="text-sm text-rose-400">
+          <div className="text-sm text-[#B91C1C]">
             Unable to fetch live spot rates.
           </div>
         ) : converted !== null && spotRate !== null ? (
           <>
-            <div className="text-xs text-muted-foreground">
+            <div className="text-xs font-medium text-muted-foreground">
               {amountInput || '0'} {from} =
             </div>
-            <div className="mt-1 font-mono text-2xl font-bold tracking-tight text-cyan-300 sm:text-3xl">
-              {converted} <span className="text-lg text-emerald-300">{to}</span>
+            <div className="mt-1 font-mono text-2xl font-bold tracking-tight text-primary tabular-nums sm:text-3xl">
+              {converted}{' '}
+              <span className="text-lg font-semibold text-[#15803D]">{to}</span>
             </div>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span className="font-mono">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2 text-[11px] text-muted-foreground">
+              <span className="font-mono tabular-nums">
                 1 {from} = {spotRate} {to}
               </span>
               {inverseRate && (
-                <span className="font-mono">
+                <span className="font-mono tabular-nums">
                   1 {to} = {inverseRate} {from}
                 </span>
               )}
             </div>
           </>
         ) : (
-          <div className="text-sm text-amber-300">
+          <div className="text-sm text-[#B45309]">
             Enter a valid non-negative amount.
           </div>
         )}
@@ -206,9 +210,9 @@ export function ConverterCard({
           <button
             type="button"
             onClick={() => onOpenCountryInfo(fromCountry.iso3)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-secondary/50 px-2.5 py-1.5 text-xs text-slate-200 hover:border-cyan-500/40 hover:text-cyan-300"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-[#f8f6f1] px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-white hover:text-primary"
           >
-            <Info className="h-3.5 w-3.5 text-cyan-400" />
+            <Info className="h-3.5 w-3.5 text-primary" />
             Info: {fromCountry.name}
           </button>
         )}
@@ -216,9 +220,9 @@ export function ConverterCard({
           <button
             type="button"
             onClick={() => onOpenCountryInfo(toCountry.iso3)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-secondary/50 px-2.5 py-1.5 text-xs text-slate-200 hover:border-emerald-500/40 hover:text-emerald-300"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-[#f8f6f1] px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-[#15803D]/40 hover:bg-white hover:text-[#15803D]"
           >
-            <Info className="h-3.5 w-3.5 text-emerald-400" />
+            <Info className="h-3.5 w-3.5 text-[#15803D]" />
             Info: {toCountry.name}
           </button>
         )}
@@ -238,19 +242,22 @@ export function ConverterCard({
           .slice(0, 6)
           .map((pair) => {
             const isFav = isFavorite(pair.from, pair.to);
+            const active = pair.from === from && pair.to === to;
             return (
               <button
                 key={`${pair.from}-${pair.to}`}
                 type="button"
                 onClick={() => handleSelectPair(pair.from, pair.to)}
                 className={`rounded-md border px-2 py-0.5 font-mono text-[11px] transition-colors ${
-                  pair.from === from && pair.to === to
-                    ? 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300'
-                    : 'border-border bg-background/50 text-muted-foreground hover:text-foreground'
+                  active
+                    ? 'border-primary/40 bg-accent font-medium text-primary'
+                    : 'border-border bg-white text-muted-foreground hover:bg-[#f6f4ee] hover:text-foreground'
                 }`}
               >
-                {isFav ? '★ ' : ''}
-                {pair.from}→{pair.to}
+                {isFav ? '\u2605 ' : ''}
+                {pair.from}
+                {'\u2192'}
+                {pair.to}
               </button>
             );
           })}

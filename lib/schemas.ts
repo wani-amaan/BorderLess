@@ -49,7 +49,6 @@ export const HealthResponseSchema = z.object({
   timestamp: z.string(),
   dependencies: z.object({
     supabase_configured: z.boolean(),
-    ai_providers_configured: z.array(z.string()),
   }),
 });
 
@@ -185,6 +184,10 @@ export const CountryGovernanceResponseSchema = z.object({
   head_of_state: z.string(),
   head_of_government: z.string(),
   central_bank: z.string(),
+  government_url: z.string().nullable().optional(),
+  head_of_state_office_url: z.string().nullable().optional(),
+  head_of_government_office_url: z.string().nullable().optional(),
+  central_bank_url: z.string().nullable().optional(),
   provenance: ProvenanceSchema,
 });
 
@@ -194,40 +197,3 @@ export const ApiErrorSchema = z.object({
   error: z.string(),
   details: z.string().optional(),
 });
-export const AiProviderSchema = z.enum(['gemini', 'groq', 'openrouter']);
-
-export type AiProvider = z.infer<typeof AiProviderSchema>;
-
-export const AiActiveContextSchema = z
-  .object({
-    tab: z.enum(['converter', 'leaders', 'compare', 'correlations']).optional(),
-    from_currency: CurrencyCodeSchema.optional(),
-    to_currency: CurrencyCodeSchema.optional(),
-    amount: z.string().max(32).optional(),
-    converted_amount: z.string().max(32).optional(),
-    rate: z.string().max(32).optional(),
-    selected_country: z.string().max(80).optional(),
-    selected_iso3: Iso3Schema.optional(),
-    compare_countries: z.array(z.string().max(80)).max(3).optional(),
-  })
-  .optional();
-
-export type AiActiveContext = z.infer<typeof AiActiveContextSchema>;
-
-export const AiRequestSchema = z.object({
-  prompt: z
-    .string()
-    .trim()
-    .min(1, 'Please enter a question.')
-    .max(400, 'Question must be 400 characters or fewer.'),
-  active_context: AiActiveContextSchema,
-});
-
-export const AiResponseSchema = z.object({
-  answer: z.string(),
-  provider_used: AiProviderSchema,
-  remaining_requests: z.number().int().nonnegative(),
-  provenance_note: z.string(),
-});
-
-export type AiResponse = z.infer<typeof AiResponseSchema>;

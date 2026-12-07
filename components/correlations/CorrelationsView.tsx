@@ -17,22 +17,22 @@ const TIMEFRAMES: Array<{ label: string; days: 30 | 90 | 365 }> = [
 ];
 
 function edgeColor(r: number | null): string {
-  if (r === null) return 'rgba(148,163,184,0.25)';
-  if (r >= 0.7) return '#10b981';
-  if (r >= 0.3) return '#22d3ee';
-  if (r <= -0.7) return '#f43f5e';
-  if (r <= -0.3) return '#fb923c';
-  return 'rgba(148,163,184,0.45)';
+  if (r === null) return 'rgba(92,100,112,0.35)';
+  if (r >= 0.7) return '#15803d';
+  if (r >= 0.3) return '#0f4c5c';
+  if (r <= -0.7) return '#b91c1c';
+  if (r <= -0.3) return '#b45309';
+  return 'rgba(92,100,112,0.5)';
 }
 
 function cellBg(r: number | null, isDiagonal: boolean): string {
-  if (isDiagonal) return 'bg-cyan-500/20 text-cyan-200';
-  if (r === null) return 'bg-slate-900/60 text-slate-500';
-  if (r >= 0.7) return 'bg-emerald-500/25 text-emerald-200';
-  if (r >= 0.3) return 'bg-cyan-500/18 text-cyan-200';
-  if (r <= -0.7) return 'bg-rose-500/25 text-rose-200';
-  if (r <= -0.3) return 'bg-amber-500/20 text-amber-200';
-  return 'bg-slate-800/60 text-slate-300';
+  if (isDiagonal) return 'bg-[#0f4c5c]/12 text-[#0f4c5c] font-semibold';
+  if (r === null) return 'bg-[#f4f1ea] text-muted-foreground';
+  if (r >= 0.7) return 'bg-emerald-100 text-emerald-900';
+  if (r >= 0.3) return 'bg-cyan-100/80 text-[#0f4c5c]';
+  if (r <= -0.7) return 'bg-rose-100 text-rose-900';
+  if (r <= -0.3) return 'bg-amber-100 text-amber-900';
+  return 'bg-[#f8f6f1] text-foreground';
 }
 
 export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
@@ -83,14 +83,14 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
 
   return (
     <div data-testid="correlations-view" className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card/90 p-5 shadow-xl">
+      <div className="surface-elevated flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-5">
         <div>
-          <h1 className="text-lg font-semibold text-foreground">
+          <h1 className="font-display text-2xl font-medium text-foreground">
             Currency Return Correlations
           </h1>
           <p className="mt-1 text-xs text-muted-foreground">
             {data?.note ??
-              'Shows historical daily-return co-movement — correlation does not imply causation.'}{' '}
+              'Shows historical daily-return co-movement \u2014 correlation does not imply causation.'}{' '}
             Requires &ge; {data?.min_overlap_days ?? 15} overlapping trading days.
           </p>
         </div>
@@ -110,7 +110,7 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
                 setBase(e.target.value);
                 setSelectedPeer(null);
               }}
-              className="rounded-xl border border-input bg-secondary/70 px-3 py-1.5 font-mono text-sm text-foreground focus:border-cyan-500 focus:outline-none"
+              className="h-9 rounded-lg border border-input bg-[#f8f6f1] px-3 font-mono text-sm font-medium text-foreground focus:border-primary focus:bg-white focus:outline-none"
             >
               {CORRELATION_ECB_CURRENCIES.map((code) => (
                 <option key={code} value={code}>
@@ -120,15 +120,15 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
             </select>
           </div>
 
-          <div className="flex items-center gap-1 rounded-xl border border-border bg-secondary/50 p-1">
+          <div className="flex items-center gap-0.5 rounded-lg border border-border bg-[#f8f6f1] p-1">
             {TIMEFRAMES.map((tf) => (
               <button
                 key={tf.days}
                 type="button"
                 onClick={() => setDays(tf.days)}
-                className={`rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   days === tf.days
-                    ? 'bg-cyan-500/20 text-cyan-300'
+                    ? 'bg-primary text-primary-foreground'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -140,23 +140,24 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
       </div>
 
       {isLoading ? (
-        <div className="flex h-64 items-center justify-center rounded-2xl border border-border bg-card/70 text-sm text-muted-foreground">
-          Computing Pearson correlations on aligned daily returns...
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="h-80 animate-pulse rounded-xl border border-border bg-card lg:col-span-5" />
+          <div className="h-80 animate-pulse rounded-xl border border-border bg-card lg:col-span-7" />
         </div>
       ) : isError || !data ? (
-        <div className="flex h-64 items-center justify-center rounded-2xl border border-border bg-card/70 text-sm text-amber-300">
+        <div className="flex h-64 items-center justify-center rounded-xl border border-amber-600/25 bg-amber-50 text-sm text-amber-800">
           Unable to load correlation analysis right now.
         </div>
       ) : !data.supported ? (
-        <div className="rounded-2xl border border-border bg-card/70 p-8 text-center text-sm text-slate-300">
+        <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-foreground">
           {data.unavailable_reason ?? 'Correlation series unavailable for this currency.'}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Left: Relationship Network SVG */}
-          <div className="rounded-2xl border border-border bg-card/90 p-4 shadow-xl lg:col-span-5">
+          <div className="surface-elevated rounded-xl border border-border bg-card p-4 lg:col-span-5">
             <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-foreground">
+              <h2 className="font-display text-lg font-medium text-foreground">
                 Relationship Network ({base})
               </h2>
               <span className="text-[11px] text-muted-foreground">
@@ -164,107 +165,113 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
               </span>
             </div>
 
-            <svg
-              viewBox="0 0 480 400"
-              className="h-80 w-full"
-              role="img"
-              aria-label={`Currency correlation network for ${base}`}
-            >
-              {networkNodes.map(({ pair, x, y }) => {
-                const isActive = activePair?.currency === pair.currency;
-                const width =
-                  pair.pearson_r !== null
-                    ? 1.2 + Math.abs(pair.pearson_r) * 3.2
-                    : 1;
-                return (
-                  <line
-                    key={`edge-${pair.currency}`}
-                    x1={240}
-                    y1={200}
-                    x2={x}
-                    y2={y}
-                    stroke={edgeColor(pair.pearson_r)}
-                    strokeWidth={isActive ? width + 1.5 : width}
-                    strokeDasharray={pair.pearson_r === null ? '4 4' : undefined}
-                    strokeOpacity={isActive ? 1 : 0.72}
-                    className="cursor-pointer"
-                    onClick={() => setSelectedPeer(pair.currency)}
-                  />
-                );
-              })}
-
-              {/* Center Base Node */}
-              <g>
-                <circle
-                  cx={240}
-                  cy={200}
-                  r={26}
-                  fill="#0e7490"
-                  stroke="#22d3ee"
-                  strokeWidth={2}
-                />
-                <text
-                  x={240}
-                  y={204}
-                  textAnchor="middle"
-                  className="fill-white font-mono text-xs font-bold"
-                >
-                  {base}
-                </text>
-              </g>
-
-              {/* Peer Nodes */}
-              {networkNodes.map(({ pair, x, y }) => {
-                const isActive = activePair?.currency === pair.currency;
-                return (
-                  <g
-                    key={`node-${pair.currency}`}
-                    data-testid={`corr-node-${pair.currency}`}
-                    className="cursor-pointer"
-                    onClick={() => setSelectedPeer(pair.currency)}
-                  >
-                    <circle
-                      cx={x}
-                      cy={y}
-                      r={isActive ? 22 : 18}
-                      fill={isActive ? '#1e293b' : '#0f172a'}
+            <div className="rounded-lg border border-border/80 bg-[#f8f6f1] p-1">
+              <svg
+                viewBox="0 0 480 400"
+                className="h-76 w-full"
+                role="img"
+                aria-label={`Currency correlation network for ${base}`}
+              >
+                {networkNodes.map(({ pair, x, y }) => {
+                  const isActive = activePair?.currency === pair.currency;
+                  const width =
+                    pair.pearson_r !== null
+                      ? 1.2 + Math.abs(pair.pearson_r) * 3.0
+                      : 1;
+                  return (
+                    <line
+                      key={`edge-${pair.currency}`}
+                      x1={240}
+                      y1={200}
+                      x2={x}
+                      y2={y}
                       stroke={edgeColor(pair.pearson_r)}
-                      strokeWidth={isActive ? 2.8 : 1.8}
+                      strokeWidth={isActive ? width + 1.5 : width}
+                      strokeDasharray={pair.pearson_r === null ? '4 4' : undefined}
+                      strokeOpacity={isActive ? 1 : 0.72}
+                      className="cursor-pointer"
+                      onClick={() => setSelectedPeer(pair.currency)}
                     />
-                    <text
-                      x={x}
-                      y={y + 4}
-                      textAnchor="middle"
-                      className="fill-slate-100 font-mono text-[11px] font-semibold"
+                  );
+                })}
+
+                {/* Center Base Node */}
+                <g>
+                  <circle
+                    cx={240}
+                    cy={200}
+                    r={25}
+                    fill="#0f4c5c"
+                    stroke="#09323d"
+                    strokeWidth={2}
+                  />
+                  <text
+                    x={240}
+                    y={204}
+                    textAnchor="middle"
+                    className="fill-white font-mono text-xs font-bold"
+                  >
+                    {base}
+                  </text>
+                </g>
+
+                {/* Peer Nodes */}
+                {networkNodes.map(({ pair, x, y }) => {
+                  const isActive = activePair?.currency === pair.currency;
+                  return (
+                    <g
+                      key={`node-${pair.currency}`}
+                      data-testid={`corr-node-${pair.currency}`}
+                      className="cursor-pointer"
+                      onClick={() => setSelectedPeer(pair.currency)}
                     >
-                      {pair.currency}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
+                      <circle
+                        cx={x}
+                        cy={y}
+                        r={isActive ? 21 : 18}
+                        fill={isActive ? '#0f4c5c' : '#ffffff'}
+                        stroke={edgeColor(pair.pearson_r)}
+                        strokeWidth={isActive ? 2.6 : 1.8}
+                      />
+                      <text
+                        x={x}
+                        y={y + 4}
+                        textAnchor="middle"
+                        className={`font-mono text-[11px] font-semibold ${
+                          isActive ? 'fill-white' : 'fill-[#111827]'
+                        }`}
+                      >
+                        {pair.currency}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
 
             {activePair && (
               <div
                 data-testid="corr-selected-detail"
-                className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-500/25 bg-slate-950/75 px-3.5 py-2.5 text-xs"
+                className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-[#f6f4ee] px-3 py-2 text-xs"
               >
                 <div>
-                  <span className="font-mono font-semibold text-cyan-300">
+                  <span className="font-mono font-semibold text-primary">
                     {base} / {activePair.currency}
                   </span>{' '}
-                  • r ={' '}
-                  <span className="font-mono font-semibold text-foreground">
+                  {'\u2022'} r ={' '}
+                  <span className="font-mono font-semibold text-foreground tabular-nums">
                     {activePair.pearson_r !== null
                       ? activePair.pearson_r.toFixed(4)
                       : 'N/A'}
                   </span>{' '}
-                  ({activePair.overlap_days}d • {activePair.strength})
+                  <span className="text-muted-foreground">
+                    ({activePair.overlap_days}d {'\u2022'} {activePair.strength})
+                  </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => onOpenPairChart(base, activePair.currency)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-cyan-500/15 px-2.5 py-1 font-medium text-cyan-300 hover:bg-cyan-500/25"
+                  className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                 >
                   Open Pair Chart
                   <ArrowUpRight className="h-3.5 w-3.5" />
@@ -274,13 +281,13 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
           </div>
 
           {/* Right: Color-coded Correlation Grid */}
-          <div className="rounded-2xl border border-border bg-card/90 p-4 shadow-xl lg:col-span-7">
+          <div className="surface-elevated rounded-xl border border-border bg-card p-4 lg:col-span-7">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-foreground">
+              <h2 className="font-display text-lg font-medium text-foreground">
                 Correlation Matrix (Daily Returns)
               </h2>
-              <span className="text-[11px] text-muted-foreground">
-                {data.provenance.source} • {data.provenance.observation_date ?? 'N/A'} •{' '}
+              <span className="font-mono text-[10px] text-muted-foreground">
+                {data.provenance.source} {'\u2022'} {data.provenance.observation_date ?? 'N/A'} {'\u2022'}{' '}
                 {data.provenance.freshness_status}
               </span>
             </div>
@@ -288,13 +295,13 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
             <div className="overflow-x-auto">
               <table
                 data-testid="correlation-matrix-table"
-                className="w-full border-separate border-spacing-1 text-center font-mono text-[11px]"
+                className="w-full border-separate border-spacing-1 text-center font-mono text-[11px] tabular-nums"
               >
                 <thead>
                   <tr>
                     <th className="p-1.5 text-left text-muted-foreground">CCY</th>
                     {matrixCurrencies.map((col) => (
-                      <th key={`h-${col}`} className="p-1.5 text-slate-300">
+                      <th key={`h-${col}`} className="p-1.5 text-foreground">
                         {col}
                       </th>
                     ))}
@@ -303,7 +310,7 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
                 <tbody>
                   {matrixCurrencies.map((row) => (
                     <tr key={`r-${row}`}>
-                      <th className="p-1.5 text-left text-slate-300">{row}</th>
+                      <th className="p-1.5 text-left text-foreground">{row}</th>
                       {matrixCurrencies.map((col) => {
                         const val = cellLookup.get(`${row}|${col}`) ?? null;
                         const isDiag = row === col;
@@ -317,7 +324,7 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
                                 else if (col === base && row !== base) setSelectedPeer(row);
                                 else if (!isDiag) onOpenPairChart(row, col);
                               }}
-                              className={`w-full rounded-md px-1.5 py-2 transition-opacity ${cellBg(
+                              className={`w-full rounded px-1.5 py-2 transition-opacity ${cellBg(
                                 val,
                                 isDiag
                               )} ${isDiag ? 'cursor-default' : 'hover:opacity-80'}`}

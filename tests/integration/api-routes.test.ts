@@ -206,6 +206,9 @@ describe('API routes integration', () => {
                   headStateLabel: { value: 'Donald Trump' },
                   headGovLabel: { value: 'Donald Trump' },
                   centralBankLabel: { value: 'Federal Reserve System' },
+                  governmentUrl: { value: 'https://www.usa.gov/' },
+                  headStateOfficeUrl: { value: 'https://www.whitehouse.gov/' },
+                  centralBankUrl: { value: 'https://www.federalreserve.gov/' },
                 },
               ],
             },
@@ -232,5 +235,7 @@ describe('API routes integration', () => {
     const govData = CountryGovernanceResponseSchema.parse(await govRes.json());
     expect(govData.head_of_government).toBe('Same as Head of State');
     expect(govData.central_bank).toBe('Federal Reserve System');
+    expect(govData.head_of_state_office_url).toBe('https://www.whitehouse.gov/');
+    expect(govData.central_bank_url).toBe('https://www.federalreserve.gov/');
   });
 });

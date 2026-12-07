@@ -39,7 +39,8 @@ export async function GET(
       if (
         cached?.governance_data &&
         cached.governance_expires_at &&
-        new Date(cached.governance_expires_at).getTime() > Date.now()
+        new Date(cached.governance_expires_at).getTime() > Date.now() &&
+        'central_bank_url' in (cached.governance_data as Record<string, unknown>)
       ) {
         const stored = cached.governance_data as CountryGovernanceResponse;
         const responsePayload = CountryGovernanceResponseSchema.parse({

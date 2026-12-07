@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, Search } from 'lucide-react';
+import { Check, ChevronDown, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 interface CurrencySelectProps {
@@ -60,7 +60,7 @@ export function CurrencySelect({
 
   return (
     <div ref={wrapperRef} className="relative">
-      <span className="mb-1.5 block text-xs font-medium text-muted-foreground">
+      <span className="mb-1.5 block text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
         {label}
       </span>
       <button
@@ -70,22 +70,26 @@ export function CurrencySelect({
           setQuery('');
           setOpen((prev) => !prev);
         }}
-        className="flex w-full items-center justify-between gap-2 rounded-xl border border-input bg-secondary/60 px-3 py-2.5 text-left transition-colors hover:border-cyan-500/40 focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+        className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-input bg-[#f8f6f1] px-3 text-left transition-colors hover:border-primary/45 hover:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
       >
-        <div className="min-w-0">
+        <div className="min-w-0 truncate">
           <span className="font-mono text-sm font-semibold text-foreground">
             {value}
           </span>
-          <span className="ml-2 truncate text-xs text-muted-foreground">
+          <span className="ml-2 text-xs text-muted-foreground">
             {currentName}
           </span>
         </div>
-        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 ${
+            open ? 'rotate-180 text-primary' : ''
+          }`}
+        />
       </button>
 
       {open && (
-        <div className="absolute right-0 left-0 z-40 mt-1.5 overflow-hidden rounded-xl border border-border bg-popover shadow-2xl">
-          <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+        <div className="absolute right-0 left-0 z-40 mt-1.5 overflow-hidden rounded-xl border border-border bg-white shadow-xl">
+          <div className="flex items-center gap-2 border-b border-border bg-[#faf9f6] px-3 py-2">
             <Search className="h-3.5 w-3.5 text-muted-foreground" />
             <input
               type="text"
@@ -99,33 +103,39 @@ export function CurrencySelect({
           </div>
           <ul className="max-h-56 overflow-y-auto p-1" role="listbox">
             {options.length === 0 ? (
-              <li className="px-3 py-2 text-xs text-muted-foreground">
+              <li className="px-3 py-3 text-center text-xs text-muted-foreground">
                 No matching currencies
               </li>
             ) : (
-              options.map(([code, name]) => (
-                <li key={code}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={code === value}
-                    onClick={() => {
-                      onChange(code);
-                      setOpen(false);
-                    }}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
-                      code === value
-                        ? 'bg-cyan-500/15 text-cyan-300'
-                        : 'text-foreground hover:bg-secondary'
-                    }`}
-                  >
-                    <span className="font-mono font-semibold">{code}</span>
-                    <span className="ml-2 truncate text-muted-foreground">
-                      {name}
-                    </span>
-                  </button>
-                </li>
-              ))
+              options.map(([code, name]) => {
+                const selected = code === value;
+                return (
+                  <li key={code}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      onClick={() => {
+                        onChange(code);
+                        setOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs transition-colors ${
+                        selected
+                          ? 'bg-accent font-medium text-primary'
+                          : 'text-foreground hover:bg-[#f6f4ee]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5 font-mono font-semibold">
+                        {selected && <Check className="h-3 w-3 text-primary" />}
+                        {code}
+                      </span>
+                      <span className="ml-2 truncate text-muted-foreground">
+                        {name}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })
             )}
           </ul>
         </div>

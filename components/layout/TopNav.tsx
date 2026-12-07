@@ -1,16 +1,15 @@
 'use client';
 
-import { Globe2, Landmark, Network, Scale, Sparkles } from 'lucide-react';
+import { Globe2, Landmark, Network, Scale } from 'lucide-react';
 
 export type ActiveTab = 'converter' | 'leaders' | 'compare' | 'correlations';
 
 interface TopNavProps {
   activeTab: ActiveTab;
   onTabChange: (tab: ActiveTab) => void;
-  onOpenAi: () => void;
 }
 
-export function TopNav({ activeTab, onTabChange, onOpenAi }: TopNavProps) {
+export function TopNav({ activeTab, onTabChange }: TopNavProps) {
   const navItems: Array<{ id: ActiveTab; label: string; icon: typeof Globe2 }> = [
     { id: 'converter', label: 'Converter & Globe', icon: Globe2 },
     { id: 'leaders', label: 'Leaders & Banks', icon: Landmark },
@@ -19,20 +18,25 @@ export function TopNav({ activeTab, onTabChange, onOpenAi }: TopNavProps) {
   ];
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-500/30">
+    <header className="sticky top-0 z-30 border-b border-border/90 bg-white/92 backdrop-blur-md">
+      <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+        <div className="flex items-center gap-3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-primary/20 bg-accent text-primary shadow-2xs">
             <Globe2 className="h-4 w-4" />
           </div>
-          <span className="text-lg font-semibold tracking-tight text-foreground">
-            BorderLess
-          </span>
+          <div className="flex items-baseline gap-2.5">
+            <span className="font-display text-xl font-medium tracking-tight text-foreground">
+              BorderLess
+            </span>
+            <span className="hidden border-l border-border pl-2.5 text-[11px] font-medium tracking-wider text-muted-foreground uppercase sm:inline">
+              FX &amp; Macro Atlas
+            </span>
+          </div>
         </div>
 
         <nav
           aria-label="Primary navigation"
-          className="flex flex-wrap items-center gap-1 rounded-xl border border-border bg-card/80 p-1"
+          className="flex max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border/80 bg-[#f6f4ee] p-1"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -43,28 +47,18 @@ export function TopNav({ activeTab, onTabChange, onOpenAi }: TopNavProps) {
                 type="button"
                 onClick={() => onTabChange(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm ${
+                className={`flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-all duration-150 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none sm:text-[13px] ${
                   active
-                    ? 'bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-500/30'
-                    : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground'
+                    ? 'bg-white text-primary shadow-xs ring-1 ring-border/70'
+                    : 'text-muted-foreground hover:bg-white/60 hover:text-foreground'
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className={`h-3.5 w-3.5 ${active ? 'text-primary' : 'text-muted-foreground'}`} />
                 <span>{item.label}</span>
               </button>
             );
           })}
         </nav>
-
-        <button
-          type="button"
-          data-testid="open-ask-ai"
-          onClick={onOpenAi}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/15 px-3 py-1.5 text-xs font-medium text-cyan-200 transition-colors hover:bg-cyan-500/25 sm:text-sm"
-        >
-          <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
-          <span>Ask AI</span>
-        </button>
       </div>
     </header>
   );

@@ -52,11 +52,13 @@ function CompareTooltip({
   }
 
   return (
-    <div className="rounded-lg border border-cyan-500/30 bg-slate-950/95 px-2.5 py-1.5 text-xs shadow-lg">
+    <div className="rounded-lg border border-border bg-white px-2.5 py-1.5 text-xs shadow-md">
       <div className="font-medium text-foreground">
         {row.name} ({row.year ?? 'N/A'})
       </div>
-      <div className="font-mono font-semibold text-cyan-300">{formatted}</div>
+      <div className="font-mono font-semibold text-primary tabular-nums">
+        {formatted}
+      </div>
     </div>
   );
 }
@@ -91,27 +93,27 @@ export function CountryCompareView() {
   ];
 
   return (
-    <div data-testid="compare-countries-view" className="space-y-6">
-      <div className="rounded-2xl border border-border bg-card/90 p-5 shadow-xl">
-        <h1 className="text-lg font-semibold text-foreground">
+    <div data-testid="compare-countries-view" className="space-y-5">
+      <div className="surface-elevated rounded-xl border border-border bg-card p-5">
+        <h1 className="font-display text-2xl font-medium text-foreground">
           Compare Countries Side by Side
         </h1>
         <p className="mt-1 text-xs text-muted-foreground">
-          Select 2–3 countries to compare live currency rates vs USD and the
+          Select 2&ndash;3 countries to compare live currency rates vs USD and the
           latest non-null World Bank macro indicators.
         </p>
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {selectors.map((sel) => (
             <div key={sel.label}>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label className="mb-1.5 block text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
                 {sel.label}
               </label>
               <select
                 aria-label={sel.label}
                 value={sel.value}
                 onChange={(e) => sel.onChange(e.target.value)}
-                className="w-full rounded-xl border border-input bg-secondary/70 px-3 py-2 text-sm text-foreground focus:border-cyan-500 focus:outline-none"
+                className="h-10 w-full rounded-lg border border-input bg-[#f8f6f1] px-3 text-sm text-foreground transition-colors focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/20 focus:outline-none"
               >
                 {sel.allowNone && <option value="">None (2 countries)</option>}
                 {countriesMeta.map((c) => (
@@ -126,10 +128,10 @@ export function CountryCompareView() {
       </div>
 
       {/* Comparison Table */}
-      <div className="overflow-x-auto rounded-2xl border border-border bg-card/90 shadow-xl">
+      <div className="surface-elevated overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full min-w-[600px] border-collapse text-left text-sm">
           <thead>
-            <tr className="border-b border-border bg-secondary/40 text-xs text-muted-foreground">
+            <tr className="border-b border-border bg-[#f6f4ee] text-xs text-muted-foreground">
               <th className="px-4 py-3 font-medium">Indicator</th>
               {profiles.map((p) => (
                 <th key={p.iso3} className="px-4 py-3 font-semibold text-foreground">
@@ -142,16 +144,18 @@ export function CountryCompareView() {
                         className="h-4 w-6 rounded-xs border border-border object-cover"
                       />
                     )}
-                    <span>{p.name}</span>
+                    <span className="font-display text-base font-medium">
+                      {p.name}
+                    </span>
                   </div>
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border text-xs sm:text-sm">
-            <tr>
+          <tbody className="divide-y divide-border/80 text-xs sm:text-sm">
+            <tr className="transition-colors hover:bg-[#faf9f6]">
               <td className="px-4 py-3 text-muted-foreground">
-                Currency & Rate vs USD
+                Currency &amp; Rate vs USD
               </td>
               {profiles.map((p) => {
                 const code = p.currency_code;
@@ -162,11 +166,11 @@ export function CountryCompareView() {
                     ? usdRates.rates[code]
                     : null;
                 return (
-                  <td key={p.iso3} className="px-4 py-3 font-mono text-cyan-300">
+                  <td key={p.iso3} className="px-4 py-3 font-mono font-medium text-primary tabular-nums">
                     {code ? (
                       <>
                         {code}{' '}
-                        <span className="text-slate-300">
+                        <span className="text-muted-foreground">
                           {rate ? `(1 USD = ${Number(rate).toFixed(4)})` : ''}
                         </span>
                       </>
@@ -177,51 +181,51 @@ export function CountryCompareView() {
                 );
               })}
             </tr>
-            <tr>
+            <tr className="transition-colors hover:bg-[#faf9f6]">
               <td className="px-4 py-3 text-muted-foreground">Inflation (%)</td>
               {profiles.map((p) => (
-                <td key={p.iso3} className="px-4 py-3 font-mono">
+                <td key={p.iso3} className="px-4 py-3 font-mono tabular-nums">
                   {p.indicators.inflation_pct.value !== null
                     ? `${p.indicators.inflation_pct.value.toFixed(2)}% (${p.indicators.inflation_pct.year})`
                     : 'N/A'}
                 </td>
               ))}
             </tr>
-            <tr>
+            <tr className="transition-colors hover:bg-[#faf9f6]">
               <td className="px-4 py-3 text-muted-foreground">GDP (Current USD)</td>
               {profiles.map((p) => (
-                <td key={p.iso3} className="px-4 py-3 font-mono">
+                <td key={p.iso3} className="px-4 py-3 font-mono tabular-nums">
                   {p.indicators.gdp_usd.value !== null
                     ? `${formatCompactNumber(p.indicators.gdp_usd.value)} (${p.indicators.gdp_usd.year})`
                     : 'N/A'}
                 </td>
               ))}
             </tr>
-            <tr>
+            <tr className="transition-colors hover:bg-[#faf9f6]">
               <td className="px-4 py-3 text-muted-foreground">GDP per Capita</td>
               {profiles.map((p) => (
-                <td key={p.iso3} className="px-4 py-3 font-mono">
+                <td key={p.iso3} className="px-4 py-3 font-mono tabular-nums">
                   {p.indicators.gdp_per_capita_usd.value !== null
                     ? `${formatCompactNumber(p.indicators.gdp_per_capita_usd.value)} (${p.indicators.gdp_per_capita_usd.year})`
                     : 'N/A'}
                 </td>
               ))}
             </tr>
-            <tr>
+            <tr className="transition-colors hover:bg-[#faf9f6]">
               <td className="px-4 py-3 text-muted-foreground">Population</td>
               {profiles.map((p) => (
-                <td key={p.iso3} className="px-4 py-3 font-mono">
+                <td key={p.iso3} className="px-4 py-3 font-mono tabular-nums">
                   {p.indicators.population.value !== null
                     ? `${formatPopulation(p.indicators.population.value)} (${p.indicators.population.year})`
                     : 'N/A'}
                 </td>
               ))}
             </tr>
-            <tr>
+            <tr className="transition-colors hover:bg-[#faf9f6]">
               <td className="px-4 py-3 text-muted-foreground">Capital / Region</td>
               {profiles.map((p) => (
-                <td key={p.iso3} className="px-4 py-3 text-slate-300">
-                  {p.capital} • {p.region}
+                <td key={p.iso3} className="px-4 py-3 text-foreground">
+                  {p.capital} {'\u2022'} {p.region}
                 </td>
               ))}
             </tr>
@@ -230,26 +234,26 @@ export function CountryCompareView() {
       </div>
 
       {/* Comparison Chart */}
-      <div className="rounded-2xl border border-border bg-card/90 p-5 shadow-xl">
+      <div className="surface-elevated rounded-xl border border-border bg-card p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-foreground">
+            <h2 className="font-display text-lg font-medium text-foreground">
               Visual Indicator Comparison
             </h2>
-            <p className="text-xs text-muted-foreground">
-              Source: World Bank Open Data & ExchangeRate-API
+            <p className="font-mono text-[11px] text-muted-foreground">
+              Source: World Bank Open Data &amp; ExchangeRate-API
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-1 rounded-xl border border-border bg-secondary/50 p-1">
+          <div className="flex flex-wrap gap-1 rounded-lg border border-border bg-[#f8f6f1] p-1">
             {(Object.keys(COMPARE_METRICS) as CompareMetric[]).map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setMetric(m)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   metric === m
-                    ? 'bg-cyan-500/20 text-cyan-300'
+                    ? 'bg-primary text-primary-foreground'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -259,25 +263,25 @@ export function CountryCompareView() {
           </div>
         </div>
 
-        <div className="h-64 w-full">
+        <div className="h-60 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={chartData}
               margin={{ top: 10, right: 16, left: 0, bottom: 4 }}
             >
               <CartesianGrid
-                stroke="rgba(148,163,184,0.1)"
+                stroke="rgba(17,24,39,0.08)"
                 strokeDasharray="3 3"
                 vertical={false}
               />
               <XAxis
                 dataKey="name"
-                tick={{ fill: '#cbd5e1', fontSize: 12 }}
+                tick={{ fill: '#111827', fontSize: 12 }}
                 tickLine={false}
                 axisLine={false}
               />
               <YAxis
-                tick={{ fill: '#94a3b8', fontSize: 11 }}
+                tick={{ fill: '#5c6470', fontSize: 11 }}
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={(v: number) =>
@@ -295,8 +299,8 @@ export function CountryCompareView() {
               <Tooltip content={<CompareTooltip metric={metric} />} />
               <Bar
                 dataKey="value"
-                fill="#10b981"
-                radius={[6, 6, 0, 0]}
+                fill="#0F4C5C"
+                radius={[4, 4, 0, 0]}
                 isAnimationActive={false}
               />
             </BarChart>

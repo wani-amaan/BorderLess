@@ -23,6 +23,21 @@ interface EarthCanvasProps {
   onSelectIso3: (iso3: string) => void;
 }
 
+function detectSoftwareWebGL(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    if (!gl) return true;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    if (!ext) return false;
+    const renderer = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '');
+    return /SwiftShader|llvmpipe|Software|Mesa OffScreen/i.test(renderer);
+  } catch {
+    return false;
+  }
+}
+
 export default function EarthCanvas({
   features,
   fromIso3,
@@ -35,8 +50,17 @@ export default function EarthCanvas({
 }: EarthCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const globeRef = useRef<GlobeInstance | null>(null);
+  const isSoftwareRef = useRef<boolean>(false);
   const onSelectRef = useRef(onSelectIso3);
-  const hoveredIso3Ref = useRef<string | null>(null);
+  const stateRef = useRef<{
+    fromIso3: string | null;
+    toIso3: string | null;
+    selectedIso3: string | null;
+  }>({
+    fromIso3,
+    toIso3,
+    selectedIso3,
+  });
   const pointerDownPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const dragDistanceRef = useRef<number>(0);
 
@@ -48,31 +72,56 @@ export default function EarthCanvas({
     const el = containerRef.current;
     if (!el) return;
 
-    const oceanMaterial = new THREE.MeshPhongMaterial({
-      color: new THREE.Color('#091426'),
-      emissive: new THREE.Color('#050b16'),
-      specular: new THREE.Color('#1e293b'),
-      shininess: 10,
+    const isSoftware = detectSoftwareWebGL();
+    isSoftwareRef.current = isSoftware;
+
+    const oceanMaterial = new THREE.MeshLambertMaterial({
+      color: new THREE.Color('#86B1CA'),
+      emissive: new THREE.Color('#4B7D9B'),
     });
 
-    const globe = new Globe(el, { animateIn: true })
+    const globe = new Globe(el, {
+      animateIn: false,
+      rendererConfig: {
+        antialias: !isSoftware,
+        powerPreference: 'high-performance',
+      },
+    })
       .backgroundColor('rgba(0,0,0,0)')
       .globeMaterial(oceanMaterial)
-      .showAtmosphere(true)
-      .atmosphereColor('#0ea5e9')
-      .atmosphereAltitude(0.16)
-      .showGraticules(true)
-      .polygonStrokeColor(() => 'rgba(148, 163, 184, 0.35)')
-      .polygonSideColor(() => 'rgba(15, 23, 42, 0.55)')
+      .showAtmosphere(!isSoftware)
+      .atmosphereColor('#C2DCEB')
+      .atmosphereAltitude(0.07)
+      .showGraticules(!isSoftware)
+      .polygonsTransitionDuration(0)
+      .polygonCapCurvatureResolution(8)
+      .polygonSideColor(() => '')
+      .polygonAltitude((obj: object) => {
+        const iso = (obj as GeoFeature).properties.ISO_A3;
+        return iso === 'IND' ? 0.0045 : 0.0038;
+      })
+      .polygonStrokeColor((obj: object) => {
+        const iso = (obj as GeoFeature).properties.ISO_A3;
+        const { selectedIso3: sel, fromIso3: fr, toIso3: to } = stateRef.current;
+        if (iso === sel || iso === fr || iso === to) {
+          return '#0F172A';
+        }
+        return '#475569';
+      })
+      .polygonCapColor((obj: object) => {
+        const iso = (obj as GeoFeature).properties.ISO_A3;
+        const { selectedIso3: sel, fromIso3: fr, toIso3: to } = stateRef.current;
+        if (iso === sel) return '#C26A1B';
+        if (iso === fr) return '#0F4C5C';
+        if (iso === to) return '#15803D';
+        return '#F2EFE8';
+      })
       .polygonLabel((obj: object) => {
         const f = obj as GeoFeature;
-        return `<div style="padding:4px 8px;background:#0f172a;border:1px solid rgba(34,211,238,0.35);border-radius:6px;font-size:12px;color:#f1f5f9;"><strong>${f.properties.NAME}</strong> (${f.properties.ISO_A3})</div>`;
+        return `<div style="padding:5px 9px;background:#ffffff;border:1px solid #d2ccc0;border-radius:6px;font-size:11px;color:#111827;box-shadow:0 4px 12px rgba(17,24,39,0.1);"><strong>${f.properties.NAME}</strong> <span style="color:#5c6470;font-family:monospace;">(${f.properties.ISO_A3})</span></div>`;
       })
       .onPolygonHover((hoverObj: object | null) => {
-        const f = hoverObj as GeoFeature | null;
-        hoveredIso3Ref.current = f?.properties?.ISO_A3 ?? null;
-        el.style.cursor = f ? 'pointer' : 'grab';
-        globe.polygonAltitude(globe.polygonAltitude());
+        el.style.cursor = hoverObj ? 'pointer' : 'grab';
       })
       .onPolygonClick((clickedObj: object) => {
         if (dragDistanceRef.current > 6) return;
@@ -82,11 +131,18 @@ export default function EarthCanvas({
         }
       });
 
-    globe.controls().enableDamping = true;
+    globe.controls().enableDamping = !isSoftware;
     globe.controls().dampingFactor = 0.08;
+    globe.controls().rotateSpeed = 0.75;
+    globe.controls().zoomSpeed = 0.8;
     globe.controls().minDistance = 155;
     globe.controls().maxDistance = 420;
-    globe.pointOfView({ lat: 22, lng: 25, altitude: 2.15 }, 0);
+    globe.pointOfView({ lat: 22, lng: 78, altitude: 2.05 }, 0);
+
+    const renderer = globe.renderer();
+    renderer.setPixelRatio(
+      isSoftware ? 1 : Math.min(window.devicePixelRatio || 1, 1.5)
+    );
 
     const handlePointerDown = (e: PointerEvent) => {
       pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
@@ -124,25 +180,20 @@ export default function EarthCanvas({
 
   useEffect(() => {
     const globe = globeRef.current;
-    if (!globe) return;
+    if (!globe || features.length === 0) return;
+    globe.polygonsData(features);
+  }, [features]);
 
+  useEffect(() => {
+    stateRef.current.fromIso3 = fromIso3;
+    stateRef.current.toIso3 = toIso3;
+    stateRef.current.selectedIso3 = selectedIso3;
+    const globe = globeRef.current;
+    if (!globe || features.length === 0) return;
     globe
-      .polygonsData(features)
-      .polygonCapColor((obj: object) => {
-        const iso = (obj as GeoFeature).properties.ISO_A3;
-        if (iso === selectedIso3) return 'rgba(245, 158, 11, 0.82)';
-        if (iso === fromIso3) return 'rgba(34, 211, 238, 0.78)';
-        if (iso === toIso3) return 'rgba(52, 211, 153, 0.78)';
-        if (iso === hoveredIso3Ref.current) return 'rgba(56, 189, 248, 0.55)';
-        return 'rgba(30, 41, 59, 0.85)';
-      })
-      .polygonAltitude((obj: object) => {
-        const iso = (obj as GeoFeature).properties.ISO_A3;
-        if (iso === selectedIso3 || iso === fromIso3 || iso === toIso3) return 0.025;
-        if (iso === hoveredIso3Ref.current) return 0.015;
-        return 0.008;
-      });
-  }, [features, fromIso3, toIso3, selectedIso3]);
+      .polygonCapColor(globe.polygonCapColor())
+      .polygonStrokeColor(globe.polygonStrokeColor());
+  }, [features.length, fromIso3, toIso3, selectedIso3]);
 
   useEffect(() => {
     const globe = globeRef.current;
@@ -168,19 +219,23 @@ export default function EarthCanvas({
       .arcStartLng('startLng')
       .arcEndLat('endLat')
       .arcEndLng('endLng')
-      .arcColor(() => ['#22d3ee', '#34d399'])
+      .arcColor(() => ['#b45309', '#15803d'])
       .arcDashLength(0.45)
       .arcDashGap(0.22)
-      .arcDashAnimateTime(1800)
-      .arcStroke(0.75);
+      .arcDashAnimateTime(isSoftwareRef.current ? 0 : 1800)
+      .arcStroke(0.65);
   }, [fromCountry, toCountry]);
 
   useEffect(() => {
     const globe = globeRef.current;
     if (!globe || !focusCountry) return;
+    const reduced =
+      isSoftwareRef.current ||
+      (typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     globe.pointOfView(
       { lat: focusCountry.lat, lng: focusCountry.lng, altitude: 1.95 },
-      700
+      reduced ? 0 : 450
     );
   }, [focusCountry]);
 

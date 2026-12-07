@@ -2,11 +2,13 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where(.never-dark, .never-dark *));
 
 @theme inline {
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-display);
+  --font-display: var(--font-display);
   --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -26,41 +28,66 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
   --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  --radius-md: calc(var(--radius) * 0.85);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-xl: calc(var(--radius) * 1.25);
 }
 
-:root,
-.dark {
-  --background: #070b14;
-  --foreground: #f1f5f9;
-  --card: #0e1524;
-  --card-foreground: #f1f5f9;
-  --popover: #111a2e;
-  --popover-foreground: #f1f5f9;
-  --primary: #22d3ee;
-  --primary-foreground: #04131a;
-  --secondary: #162035;
-  --secondary-foreground: #e2e8f0;
-  --muted: #162035;
-  --muted-foreground: #94a3b8;
-  --accent: #1a2742;
-  --accent-foreground: #f8fafc;
-  --destructive: #ef4444;
-  --border: rgba(148, 163, 184, 0.16);
-  --input: rgba(148, 163, 184, 0.22);
-  --ring: #22d3ee;
-  --radius: 0.75rem;
+:root {
+  --background: #f4f1ea;
+  --foreground: #111827;
+  --card: #ffffff;
+  --card-foreground: #111827;
+  --popover: #ffffff;
+  --popover-foreground: #111827;
+  --primary: #0f4c5c;
+  --primary-foreground: #ffffff;
+  --secondary: #f0ede5;
+  --secondary-foreground: #1f2937;
+  --muted: #eae5db;
+  --muted-foreground: #5c6470;
+  --accent: #e6eef1;
+  --accent-foreground: #0f4c5c;
+  --destructive: #b91c1c;
+  --border: #e2ddd2;
+  --input: #d2ccc0;
+  --ring: #0f4c5c;
+  --radius: 0.625rem;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring/40;
   }
   html,
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    color-scheme: dark;
+    color-scheme: light;
+    background-image: radial-gradient(circle at 50% 0%, #faf8f4 0%, #f4f1ea 65%);
+  }
+}
+
+.font-display {
+  font-family: var(--font-display), Georgia, serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.surface-elevated {
+  box-shadow:
+    0 1px 2px rgba(17, 24, 39, 0.04),
+    0 10px 24px -16px rgba(15, 76, 92, 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

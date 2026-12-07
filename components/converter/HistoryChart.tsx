@@ -40,9 +40,11 @@ function ChartTooltip({
   if (!item) return null;
 
   return (
-    <div className="rounded-lg border border-cyan-500/30 bg-slate-950/95 px-2.5 py-1.5 text-xs shadow-lg">
-      <div className="text-muted-foreground">{item.date}</div>
-      <div className="font-mono font-semibold text-cyan-300">{item.rawRate}</div>
+    <div className="rounded-lg border border-border bg-white px-2.5 py-1.5 text-xs shadow-md">
+      <div className="text-[11px] text-muted-foreground">{item.date}</div>
+      <div className="font-mono font-semibold text-primary tabular-nums">
+        {item.rawRate}
+      </div>
     </div>
   );
 }
@@ -63,33 +65,33 @@ export function HistoryChart({ from, to }: HistoryChartProps) {
   return (
     <div
       data-testid="fx-history-panel"
-      className="mt-4 rounded-xl border border-border bg-secondary/30 p-3.5"
+      className="mt-4 rounded-xl border border-border/80 bg-[#f8f6f1] p-3.5"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-xs font-semibold tracking-wide text-slate-200 uppercase">
+          <h3 className="text-xs font-semibold tracking-wide text-foreground uppercase">
             Historical Trend ({from}/{to})
           </h3>
           {data?.provenance && (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="font-mono text-[10px] text-muted-foreground">
               {data.provenance.source}
               {data.provenance.observation_date
-                ? ` • ${data.provenance.observation_date}`
+                ? ` \u2022 ${data.provenance.observation_date}`
                 : ''}{' '}
-              • {data.provenance.freshness_status}
+              &bull; {data.provenance.freshness_status}
             </p>
           )}
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-border bg-background/70 p-0.5">
+        <div className="flex items-center gap-0.5 rounded-lg border border-border bg-white p-0.5">
           {TIMEFRAMES.map((tf) => (
             <button
               key={tf.days}
               type="button"
               onClick={() => setDays(tf.days)}
-              className={`rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                 days === tf.days
-                  ? 'bg-cyan-500/20 text-cyan-300'
+                  ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -100,20 +102,25 @@ export function HistoryChart({ from, to }: HistoryChartProps) {
       </div>
 
       {isLoading ? (
-        <div className="flex h-40 items-center justify-center text-xs text-muted-foreground">
-          Loading historical series...
+        <div className="space-y-2.5 py-2">
+          <div className="grid grid-cols-4 gap-2">
+            {[0, 1, 2, 3].map((idx) => (
+              <div key={idx} className="h-11 animate-pulse rounded-lg bg-white/80" />
+            ))}
+          </div>
+          <div className="h-36 animate-pulse rounded-lg bg-white/80" />
         </div>
       ) : isError ? (
-        <div className="flex h-40 items-center justify-center text-xs text-amber-300">
+        <div className="flex h-40 items-center justify-center rounded-lg border border-amber-600/25 bg-amber-50/70 px-4 text-xs text-amber-800">
           Unable to load historical chart right now.
         </div>
       ) : data && !data.supported ? (
         <div
           data-testid="fx-history-unavailable"
-          className="flex h-32 flex-col items-center justify-center rounded-lg border border-dashed border-border bg-background/40 px-4 text-center"
+          className="flex h-32 flex-col items-center justify-center rounded-lg border border-dashed border-border bg-white/80 px-4 text-center"
         >
-          <p className="text-xs font-medium text-slate-300">
-            Historical chart unavailable for this currency — spot rate only
+          <p className="text-xs font-medium text-foreground">
+            Historical chart unavailable for this currency &mdash; spot rate only
           </p>
           {data.unavailable_reason && (
             <p className="mt-1 text-[11px] text-muted-foreground">
@@ -124,39 +131,49 @@ export function HistoryChart({ from, to }: HistoryChartProps) {
       ) : (
         <>
           {data?.stats && (
-            <div className="mb-2.5 grid grid-cols-4 gap-2 text-center">
-              <div className="rounded-lg bg-background/50 px-2 py-1.5">
-                <div className="text-[10px] text-muted-foreground">Change</div>
+            <div className="mb-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
+              <div className="rounded-lg border border-border/70 bg-white px-2 py-1.5">
+                <div className="text-[10px] font-medium text-muted-foreground uppercase">
+                  Change
+                </div>
                 <div
-                  className={`font-mono text-xs font-semibold ${
-                    changeNum >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                  className={`font-mono text-xs font-semibold tabular-nums ${
+                    changeNum >= 0 ? 'text-[#15803D]' : 'text-[#B91C1C]'
                   }`}
                 >
-                  {changeNum >= 0 ? `+${data.stats.change_pct}%` : `${data.stats.change_pct}%`}
+                  {changeNum >= 0
+                    ? `+${data.stats.change_pct}%`
+                    : `${data.stats.change_pct}%`}
                 </div>
               </div>
-              <div className="rounded-lg bg-background/50 px-2 py-1.5">
-                <div className="text-[10px] text-muted-foreground">High</div>
-                <div className="font-mono text-xs font-semibold text-foreground">
+              <div className="rounded-lg border border-border/70 bg-white px-2 py-1.5">
+                <div className="text-[10px] font-medium text-muted-foreground uppercase">
+                  High
+                </div>
+                <div className="font-mono text-xs font-semibold text-foreground tabular-nums">
                   {Number(data.stats.high).toFixed(4)}
                 </div>
               </div>
-              <div className="rounded-lg bg-background/50 px-2 py-1.5">
-                <div className="text-[10px] text-muted-foreground">Low</div>
-                <div className="font-mono text-xs font-semibold text-foreground">
+              <div className="rounded-lg border border-border/70 bg-white px-2 py-1.5">
+                <div className="text-[10px] font-medium text-muted-foreground uppercase">
+                  Low
+                </div>
+                <div className="font-mono text-xs font-semibold text-foreground tabular-nums">
                   {Number(data.stats.low).toFixed(4)}
                 </div>
               </div>
-              <div className="rounded-lg bg-background/50 px-2 py-1.5">
-                <div className="text-[10px] text-muted-foreground">Daily Vol</div>
-                <div className="font-mono text-xs font-semibold text-cyan-300">
+              <div className="rounded-lg border border-border/70 bg-white px-2 py-1.5">
+                <div className="text-[10px] font-medium text-muted-foreground uppercase">
+                  Daily Vol
+                </div>
+                <div className="font-mono text-xs font-semibold text-primary tabular-nums">
                   {data.stats.volatility_pct}%
                 </div>
               </div>
             </div>
           )}
 
-          <div className="h-44 w-full">
+          <div className="h-44 w-full rounded-lg border border-border/70 bg-white p-2">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={chartData}
@@ -164,25 +181,25 @@ export function HistoryChart({ from, to }: HistoryChartProps) {
               >
                 <defs>
                   <linearGradient id="fxAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#22d3ee" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#22d3ee" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor="#0F4C5C" stopOpacity={0.22} />
+                    <stop offset="95%" stopColor="#0F4C5C" stopOpacity={0.01} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid
-                  stroke="rgba(148,163,184,0.1)"
+                  stroke="rgba(17,24,39,0.08)"
                   strokeDasharray="3 3"
                   vertical={false}
                 />
                 <XAxis
                   dataKey="date"
-                  tick={{ fill: '#94a3b8', fontSize: 10 }}
+                  tick={{ fill: '#5c6470', fontSize: 10 }}
                   tickLine={false}
                   axisLine={false}
                   minTickGap={24}
                 />
                 <YAxis
                   domain={['auto', 'auto']}
-                  tick={{ fill: '#94a3b8', fontSize: 10 }}
+                  tick={{ fill: '#5c6470', fontSize: 10 }}
                   tickLine={false}
                   axisLine={false}
                   width={56}
@@ -191,7 +208,7 @@ export function HistoryChart({ from, to }: HistoryChartProps) {
                 <Area
                   type="monotone"
                   dataKey="numericRate"
-                  stroke="#22d3ee"
+                  stroke="#0F4C5C"
                   strokeWidth={2}
                   fill="url(#fxAreaGrad)"
                   isAnimationActive={false}
