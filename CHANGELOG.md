@@ -2,6 +2,15 @@
 
 All notable changes to BorderLess will be documented in this file.
 
+## [0.4.0] - Module 3
+
+### Added
+- Dark-mode UI shell (`TopNav`, TanStack `QueryProvider`, dismissible intro strip)
+- Interactive 3D Earth (`globe.gl`, `ssr: false`, drag-vs-click guard, curved currency arcs) with automatic/manual 2D SVG map fallback (`FlatMapFallback`)
+- `ConverterCard` with 160+ searchable currencies, `decimal.js` precision, `localStorage` recent/favorite pairs, `HistoryChart` (`30D | 90D | 1Y` + honest unavailable notice), and `CountryDrawer` (10-year World Bank charts)
+- `Compare Countries` tab for 2–3 countries side by side (table + Recharts bar comparison)
+- Playwright E2E test suite (`tests/e2e/module3.spec.ts`)
+
 ## [0.3.0] - Module 2
 
 ### Added
