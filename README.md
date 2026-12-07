@@ -2,7 +2,7 @@
 
 Interactive currency converter paired with a 3D Earth, live country context, currency correlations, central banks & leaders atlas, and an optional AI helper — built as a $0/month public web app.
 
-> **Status:** Modules 0-2 complete (FX math engine + Supabase cache + 6 live data/health API routes + normalized 110m GeoJSON). Features are added incrementally per module.
+> **Status:** Modules 0-3 complete (`Converter & Globe` 3D Earth + 2D SVG fallback, `Compare Countries`, Supabase cache, and 6 API routes). Features are added incrementally per module.
 
 ## Tech Stack
 
@@ -41,5 +41,5 @@ Open `http://localhost:3000`.
 
 ## Verification
 
-- **Current tests:** 15 tests (9 unit tests + 6 API integration tests)
+- **Current tests:** 16 tests (9 unit tests + 6 API integration tests + 1 Playwright E2E flow)
 - Run checks: `npx tsc --noEmit`, `npm run lint`, `npx vitest run`, `npm run build`
