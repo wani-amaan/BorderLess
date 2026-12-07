@@ -2,7 +2,7 @@
 
 Interactive currency converter paired with a 3D Earth, live country context, currency correlations, central banks & leaders atlas, and an optional AI helper — built as a $0/month public web app.
 
-> **Status:** Modules 0-1 complete (`/api/health` + `decimal.js` FX & Pearson correlation engine). Features are added incrementally per module.
+> **Status:** Modules 0-2 complete (FX math engine + Supabase cache + 6 live data/health API routes + normalized 110m GeoJSON). Features are added incrementally per module.
 
 ## Tech Stack
 
@@ -41,5 +41,5 @@ Open `http://localhost:3000`.
 
 ## Verification
 
-- **Current tests:** 10 tests (9 unit tests + 1 integration test)
+- **Current tests:** 15 tests (9 unit tests + 6 API integration tests)
 - Run checks: `npx tsc --noEmit`, `npm run lint`, `npx vitest run`, `npm run build`

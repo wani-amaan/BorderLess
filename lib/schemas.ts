@@ -126,6 +126,8 @@ export const CorrelationsResponseSchema = z.object({
   base: CurrencyCodeSchema,
   days: CorrelationDaysSchema,
   min_overlap_days: z.number().int().positive(),
+  supported: z.boolean(),
+  unavailable_reason: z.string().nullable(),
   pairs: z.array(CorrelationPairSchema),
   matrix: z.array(CorrelationMatrixCellSchema),
   note: z.string(),
@@ -133,3 +135,62 @@ export const CorrelationsResponseSchema = z.object({
 });
 
 export type CorrelationsResponse = z.infer<typeof CorrelationsResponseSchema>;
+
+export const WorldBankPointSchema = z.object({
+  year: z.number().int(),
+  value: z.number().nullable(),
+});
+
+export type WorldBankPoint = z.infer<typeof WorldBankPointSchema>;
+
+export const MacroIndicatorSchema = z.object({
+  value: z.number().nullable(),
+  year: z.number().int().nullable(),
+  source: z.string(),
+});
+
+export type MacroIndicator = z.infer<typeof MacroIndicatorSchema>;
+
+export const CountryProfileResponseSchema = z.object({
+  iso3: Iso3Schema,
+  cca2: z.string().nullable(),
+  name: z.string(),
+  official_name: z.string(),
+  capital: z.string(),
+  flag_svg: z.string(),
+  region: z.string(),
+  subregion: z.string(),
+  currency_code: z.string().nullable(),
+  currency_name: z.string().nullable(),
+  latlng: z.tuple([z.number(), z.number()]),
+  indicators: z.object({
+    gdp_usd: MacroIndicatorSchema,
+    gdp_per_capita_usd: MacroIndicatorSchema,
+    inflation_pct: MacroIndicatorSchema,
+    population: MacroIndicatorSchema,
+  }),
+  series_10y: z.object({
+    gdp_usd: z.array(WorldBankPointSchema),
+    gdp_per_capita_usd: z.array(WorldBankPointSchema),
+    inflation_pct: z.array(WorldBankPointSchema),
+    population: z.array(WorldBankPointSchema),
+  }),
+  provenance: ProvenanceSchema,
+});
+
+export type CountryProfileResponse = z.infer<typeof CountryProfileResponseSchema>;
+
+export const CountryGovernanceResponseSchema = z.object({
+  iso3: Iso3Schema,
+  head_of_state: z.string(),
+  head_of_government: z.string(),
+  central_bank: z.string(),
+  provenance: ProvenanceSchema,
+});
+
+export type CountryGovernanceResponse = z.infer<typeof CountryGovernanceResponseSchema>;
+
+export const ApiErrorSchema = z.object({
+  error: z.string(),
+  details: z.string().optional(),
+});
