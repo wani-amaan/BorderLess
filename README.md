@@ -1,15 +1,13 @@
 # BorderLess
 
-Interactive currency converter paired with a 3D Earth, live country context, currency correlations, central banks & leaders atlas, and an optional AI helper — built as a $0/month public web app.
-
-> **Status:** Modules 0-3 complete (`Converter & Globe` 3D Earth + 2D SVG fallback, `Compare Countries`, Supabase cache, and 6 API routes). Features are added incrementally per module.
+Interactive currency converter paired with a 3D Earth, live country macro profiles, historical FX trends, and country comparisons.
 
 ## Tech Stack
 
 - **Framework:** Next.js (App Router), React, TypeScript (`strict: true`), Tailwind CSS, shadcn/ui
 - **Math & Validation:** `decimal.js`, `zod`
-- **Visuals:** `globe.gl` / Three.js (+ 2D SVG fallback), Recharts, Lucide icons
-- **Cache & Rate Limit:** Supabase PostgreSQL (added in Module 2)
+- **Visuals:** `globe.gl` / Three.js (+ 2D SVG map fallback), Recharts, Lucide icons
+- **Cache:** Supabase PostgreSQL
 - **Testing:** Vitest + Playwright (Chromium)
 
 ## Local Setup
@@ -24,22 +22,30 @@ Open `http://localhost:3000`.
 
 ## Environment Variables
 
-| Variable | Required From | Purpose |
-| --- | --- | --- |
-| `SUPABASE_URL` | Module 2 | Supabase project URL (server-side only) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Module 2 | Supabase service role key (server-side only) |
-| `GEMINI_API_KEY` | Module 5 | Google Gemini free-tier API key |
-| `GROQ_API_KEY` | Module 5 | Groq free-tier fallback API key |
-| `OPENROUTER_API_KEY` | Module 5 | OpenRouter `:free` fallback API key |
-| `IP_HASH_SALT` | Module 5 | Random server salt for SHA-256 IP rate limiting |
+Configure these in `.env.local` (server-side only):
 
-## Data Coverage & Limitations
+| Variable | Purpose |
+| --- | --- |
+| `SUPABASE_URL` | Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase server secret / service role key |
+| `GEMINI_API_KEY` | Google Gemini API key |
+| `GROQ_API_KEY` | Groq API key |
+| `OPENROUTER_API_KEY` | OpenRouter API key |
+| `IP_HASH_SALT` | Random server salt for rate limiting |
 
-- **Spot FX:** Planned across 160+ world currencies via free open endpoints.
-- **Historical FX & Correlations:** Limited to ~31 European Central Bank (ECB) reference currencies via Frankfurter; non-ECB currencies display spot rates only.
-- **Governance & Macro:** Sourced from Wikidata SPARQL and World Bank Open Data with explicit unavailable states when fields are missing.
+## Data Sources & Coverage
+
+- **Spot FX (160+ currencies):** Open ExchangeRate-API with `@fawazahmed0/currency-api` fallback.
+- **Historical FX (~31 ECB currencies):** Frankfurter; non-ECB currencies display spot rates only.
+- **Country & Macro:** `world-countries`, `flagcdn.com`, and World Bank Open Data (latest non-null observation).
+- **Governance & Central Banks:** Wikidata SPARQL.
 
 ## Verification
 
-- **Current tests:** 16 tests (9 unit tests + 6 API integration tests + 1 Playwright E2E flow)
-- Run checks: `npx tsc --noEmit`, `npm run lint`, `npx vitest run`, `npm run build`
+~~~~powershell
+npx tsc --noEmit
+npm run lint
+npx vitest run
+npx playwright test
+npm run build
+~~~~
