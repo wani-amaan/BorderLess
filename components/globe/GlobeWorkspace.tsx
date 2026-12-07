@@ -1,9 +1,10 @@
 'use client';
 
-import { Globe2, Info, Map as MapIcon, X } from 'lucide-react';
+import { Globe2, Info, Map as MapIcon, Search, X } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useMemo, useState } from 'react';
 import { FlatMapFallback } from '@/components/globe/FlatMapFallback';
+import { GovernanceHudCard } from '@/components/leaders/GovernanceHudCard';
 import { Button } from '@/components/ui/button';
 import {
   type CountryMetaItem,
@@ -35,19 +36,23 @@ function hasWebGL(): boolean {
 }
 
 interface GlobeWorkspaceProps {
+  mode: 'converter' | 'leaders';
   fromCurrency: string;
   toCurrency: string;
   onSetFromCurrency: (code: string) => void;
   onSetToCurrency: (code: string) => void;
   onOpenCountryInfo: (iso3: string) => void;
+  onConvertFromAtlas: (currencyCode: string) => void;
 }
 
 export function GlobeWorkspace({
+  mode,
   fromCurrency,
   toCurrency,
   onSetFromCurrency,
   onSetToCurrency,
   onOpenCountryInfo,
+  onConvertFromAtlas,
 }: GlobeWorkspaceProps) {
   const isClient = useIsClient();
   const { data: geo, isLoading: geoLoading } = useCountriesGeo();
@@ -55,6 +60,7 @@ export function GlobeWorkspace({
 
   const [viewMode, setViewMode] = useState<'auto' | '3d' | '2d'>('auto');
   const [selectedIso3, setSelectedIso3] = useState<string | null>(null);
+  const [leaderSearch, setLeaderSearch] = useState('');
 
   const webglReady = useMemo(() => (isClient ? hasWebGL() : false), [isClient]);
   const isNarrowMobile = useMemo(
@@ -81,22 +87,76 @@ export function GlobeWorkspace({
     [countriesMeta, selectedIso3]
   );
 
+  const filteredLeaderMatches = useMemo(() => {
+    const q = leaderSearch.trim().toLowerCase();
+    if (!q) return [];
+    return countriesMeta
+      .filter(
+        (c) =>
+          c.name.toLowerCase().includes(q) || c.iso3.toLowerCase().includes(q)
+      )
+      .slice(0, 6);
+  }, [countriesMeta, leaderSearch]);
+
   const features = geo?.features ?? [];
 
   return (
-    <div className="relative flex h-[380px] w-full flex-col overflow-hidden rounded-2xl border border-border bg-card/80 shadow-xl sm:h-[460px] lg:h-[580px]">
-      {/* Top-left legend & mode switcher */}
-      <div className="pointer-events-none absolute top-3 right-3 left-3 z-10 flex flex-wrap items-center justify-between gap-2">
-        <div className="pointer-events-auto flex items-center gap-3 rounded-lg border border-border bg-slate-950/80 px-3 py-1.5 text-xs backdrop-blur-md">
-          <span className="flex items-center gap-1.5 text-cyan-300">
-            <span className="h-2 w-2 rounded-full bg-cyan-400" />
-            From: {fromCountry?.name ?? fromCurrency}
-          </span>
-          <span className="flex items-center gap-1.5 text-emerald-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
-            To: {toCountry?.name ?? toCurrency}
-          </span>
-        </div>
+    <div
+      className={`relative flex w-full flex-col overflow-hidden rounded-2xl border border-border bg-card/80 shadow-xl ${
+        mode === 'leaders'
+          ? 'h-[520px] sm:h-[580px] lg:h-[630px]'
+          : 'h-[380px] sm:h-[460px] lg:h-[580px]'
+      }`}
+    >
+      {/* Top bar inside globe */}
+      <div className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2">
+        {mode === 'converter' ? (
+          <div className="pointer-events-auto flex items-center gap-3 rounded-lg border border-border bg-slate-950/80 px-3 py-1.5 text-xs backdrop-blur-md">
+            <span className="flex items-center gap-1.5 text-cyan-300">
+              <span className="h-2 w-2 rounded-full bg-cyan-400" />
+              From: {fromCountry?.name ?? fromCurrency}
+            </span>
+            <span className="flex items-center gap-1.5 text-emerald-300">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              To: {toCountry?.name ?? toCurrency}
+            </span>
+          </div>
+        ) : (
+          <div className="pointer-events-auto relative w-64 sm:w-72">
+            <div className="flex items-center gap-2 rounded-lg border border-border bg-slate-950/85 px-2.5 py-1.5 text-xs backdrop-blur-md">
+              <Search className="h-3.5 w-3.5 text-cyan-400" />
+              <input
+                type="text"
+                value={leaderSearch}
+                onChange={(e) => setLeaderSearch(e.target.value)}
+                placeholder="Jump to country (e.g. India, USA)..."
+                aria-label="Jump to country on Leaders & Banks atlas"
+                className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+              />
+            </div>
+            {filteredLeaderMatches.length > 0 && (
+              <ul className="absolute right-0 left-0 mt-1 overflow-hidden rounded-lg border border-border bg-slate-950/95 p-1 shadow-xl">
+                {filteredLeaderMatches.map((c) => (
+                  <li key={c.iso3}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedIso3(c.iso3);
+                        setLeaderSearch('');
+                      }}
+                      className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs text-foreground hover:bg-secondary"
+                    >
+                      <span>{c.name}</span>
+                      <span className="font-mono text-muted-foreground">
+                        {c.iso3}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         <button
           type="button"
@@ -128,29 +188,29 @@ export function GlobeWorkspace({
         ) : show2D ? (
           <FlatMapFallback
             features={features}
-            fromIso3={fromCountry?.iso3 ?? null}
-            toIso3={toCountry?.iso3 ?? null}
+            fromIso3={mode === 'converter' ? fromCountry?.iso3 ?? null : null}
+            toIso3={mode === 'converter' ? toCountry?.iso3 ?? null : null}
             selectedIso3={selectedIso3}
-            fromCountry={fromCountry}
-            toCountry={toCountry}
+            fromCountry={mode === 'converter' ? fromCountry : null}
+            toCountry={mode === 'converter' ? toCountry : null}
             onSelectIso3={setSelectedIso3}
           />
         ) : (
           <EarthCanvas
             features={features}
-            fromIso3={fromCountry?.iso3 ?? null}
-            toIso3={toCountry?.iso3 ?? null}
+            fromIso3={mode === 'converter' ? fromCountry?.iso3 ?? null : null}
+            toIso3={mode === 'converter' ? toCountry?.iso3 ?? null : null}
             selectedIso3={selectedIso3}
-            fromCountry={fromCountry}
-            toCountry={toCountry}
-            focusCountry={selectedCountry ?? fromCountry}
+            fromCountry={mode === 'converter' ? fromCountry : null}
+            toCountry={mode === 'converter' ? toCountry : null}
+            focusCountry={selectedCountry ?? (mode === 'converter' ? fromCountry : null)}
             onSelectIso3={setSelectedIso3}
           />
         )}
       </div>
 
-      {/* Country click action bar */}
-      {selectedCountry && (
+      {/* Mode 1: Converter Action Bar */}
+      {mode === 'converter' && selectedCountry && (
         <div
           data-testid="globe-country-action-bar"
           className="absolute right-3 bottom-3 left-3 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-slate-950/92 px-3.5 py-2.5 shadow-lg backdrop-blur-md"
@@ -209,6 +269,24 @@ export function GlobeWorkspace({
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Mode 2: Leaders & Banks Floating Glass HUD Card */}
+      {mode === 'leaders' && (
+        <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-20 flex items-end justify-between gap-3 sm:left-auto">
+          {selectedCountry ? (
+            <GovernanceHudCard
+              country={selectedCountry}
+              onClose={() => setSelectedIso3(null)}
+              onConvertCurrency={onConvertFromAtlas}
+            />
+          ) : (
+            <div className="pointer-events-auto rounded-xl border border-border bg-slate-950/85 px-4 py-2.5 text-xs text-slate-300 shadow-lg backdrop-blur-md">
+              Click any country on the Earth (or search above) to view its Head
+              of State, Head of Government, Central Bank, and currency rate.
+            </div>
+          )}
         </div>
       )}
     </div>

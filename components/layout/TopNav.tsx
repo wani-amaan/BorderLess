@@ -1,8 +1,8 @@
 'use client';
 
-import { Globe2, Scale } from 'lucide-react';
+import { Globe2, Landmark, Network, Scale } from 'lucide-react';
 
-export type ActiveTab = 'converter' | 'compare';
+export type ActiveTab = 'converter' | 'leaders' | 'compare' | 'correlations';
 
 interface TopNavProps {
   activeTab: ActiveTab;
@@ -12,7 +12,9 @@ interface TopNavProps {
 export function TopNav({ activeTab, onTabChange }: TopNavProps) {
   const navItems: Array<{ id: ActiveTab; label: string; icon: typeof Globe2 }> = [
     { id: 'converter', label: 'Converter & Globe', icon: Globe2 },
+    { id: 'leaders', label: 'Leaders & Banks', icon: Landmark },
     { id: 'compare', label: 'Compare Countries', icon: Scale },
+    { id: 'correlations', label: 'Correlations', icon: Network },
   ];
 
   return (
@@ -29,7 +31,7 @@ export function TopNav({ activeTab, onTabChange }: TopNavProps) {
 
         <nav
           aria-label="Primary navigation"
-          className="flex items-center gap-1 rounded-xl border border-border bg-card/80 p-1"
+          className="flex flex-wrap items-center gap-1 rounded-xl border border-border bg-card/80 p-1"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -40,7 +42,7 @@ export function TopNav({ activeTab, onTabChange }: TopNavProps) {
                 type="button"
                 onClick={() => onTabChange(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm ${
                   active
                     ? 'bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-500/30'
                     : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground'
@@ -53,7 +55,7 @@ export function TopNav({ activeTab, onTabChange }: TopNavProps) {
           })}
         </nav>
 
-        <div className="hidden text-xs text-muted-foreground sm:block">
+        <div className="hidden text-xs text-muted-foreground xl:block">
           160+ Spot FX • Live Atlas
         </div>
       </div>

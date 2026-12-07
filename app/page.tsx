@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { CountryCompareView } from '@/components/compare/CountryCompareView';
 import { ConverterCard } from '@/components/converter/ConverterCard';
 import { CountryDrawer } from '@/components/converter/CountryDrawer';
+import { CorrelationsView } from '@/components/correlations/CorrelationsView';
 import { GlobeWorkspace } from '@/components/globe/GlobeWorkspace';
 import { type ActiveTab, TopNav } from '@/components/layout/TopNav';
 import { useIntroDismissed } from '@/lib/hooks/useLocalPrefs';
@@ -21,14 +22,32 @@ export default function HomePage() {
     setToCurrency(fromCurrency);
   };
 
+  const handleConvertFromAtlas = (currencyCode: string) => {
+    if (currencyCode === toCurrency) {
+      setFromCurrency(currencyCode);
+      setToCurrency(fromCurrency === currencyCode ? 'USD' : fromCurrency);
+    } else {
+      setFromCurrency(currencyCode);
+    }
+    setActiveTab('converter');
+  };
+
+  const handleOpenPairChart = (from: string, to: string) => {
+    setFromCurrency(from);
+    setToCurrency(to);
+    setActiveTab('converter');
+  };
+
+  const showGlobeWorkspace = activeTab === 'converter' || activeTab === 'leaders';
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <TopNav activeTab={activeTab} onTabChange={setActiveTab} />
 
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
-        {activeTab === 'converter' ? (
+        {showGlobeWorkspace ? (
           <div className="space-y-4">
-            {!dismissed && (
+            {activeTab === 'converter' && !dismissed && (
               <div
                 data-testid="intro-banner"
                 className="flex items-center justify-between gap-3 rounded-xl border border-cyan-500/25 bg-cyan-500/10 px-4 py-2.5 text-xs text-cyan-100 sm:text-sm"
@@ -51,29 +70,36 @@ export default function HomePage() {
             )}
 
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-              <div className="lg:col-span-7">
+              <div className={activeTab === 'leaders' ? 'lg:col-span-12' : 'lg:col-span-7'}>
                 <GlobeWorkspace
+                  mode={activeTab === 'leaders' ? 'leaders' : 'converter'}
                   fromCurrency={fromCurrency}
                   toCurrency={toCurrency}
                   onSetFromCurrency={setFromCurrency}
                   onSetToCurrency={setToCurrency}
                   onOpenCountryInfo={setDrawerIso3}
+                  onConvertFromAtlas={handleConvertFromAtlas}
                 />
               </div>
-              <div className="lg:col-span-5">
-                <ConverterCard
-                  from={fromCurrency}
-                  to={toCurrency}
-                  onChangeFrom={setFromCurrency}
-                  onChangeTo={setToCurrency}
-                  onSwap={handleSwap}
-                  onOpenCountryInfo={setDrawerIso3}
-                />
-              </div>
+
+              {activeTab === 'converter' && (
+                <div className="lg:col-span-5">
+                  <ConverterCard
+                    from={fromCurrency}
+                    to={toCurrency}
+                    onChangeFrom={setFromCurrency}
+                    onChangeTo={setToCurrency}
+                    onSwap={handleSwap}
+                    onOpenCountryInfo={setDrawerIso3}
+                  />
+                </div>
+              )}
             </div>
           </div>
-        ) : (
+        ) : activeTab === 'compare' ? (
           <CountryCompareView />
+        ) : (
+          <CorrelationsView onOpenPairChart={handleOpenPairChart} />
         )}
       </main>
 

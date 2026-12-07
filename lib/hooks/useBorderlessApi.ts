@@ -3,6 +3,10 @@
 import { useQuery } from '@tanstack/react-query';
 import type { CountryMetaItem, GeoCollection } from '@/lib/data/geoCurrency';
 import {
+  type CorrelationsResponse,
+  CorrelationsResponseSchema,
+  type CountryGovernanceResponse,
+  CountryGovernanceResponseSchema,
   type CountryProfileResponse,
   CountryProfileResponseSchema,
   type FxHistoryResponse,
@@ -65,6 +69,19 @@ export function useFxHistory(
   });
 }
 
+export function useFxCorrelations(base: string, days: 30 | 90 | 365) {
+  return useQuery<CorrelationsResponse>({
+    queryKey: ['fx', 'correlations', base.toUpperCase(), days],
+    queryFn: async () => {
+      const res = await fetch(
+        `/api/fx/correlations?base=${encodeURIComponent(base)}&days=${days}`
+      );
+      if (!res.ok) throw new Error(`Correlations error (${res.status})`);
+      return CorrelationsResponseSchema.parse(await res.json());
+    },
+  });
+}
+
 export function useCountryProfile(iso3: string | null) {
   return useQuery<CountryProfileResponse>({
     queryKey: ['country', 'profile', iso3?.toUpperCase()],
@@ -73,6 +90,20 @@ export function useCountryProfile(iso3: string | null) {
       const res = await fetch(`/api/country/${encodeURIComponent(iso3!)}`);
       if (!res.ok) throw new Error(`Country profile error (${res.status})`);
       return CountryProfileResponseSchema.parse(await res.json());
+    },
+  });
+}
+
+export function useCountryGovernance(iso3: string | null) {
+  return useQuery<CountryGovernanceResponse>({
+    queryKey: ['country', 'governance', iso3?.toUpperCase()],
+    enabled: Boolean(iso3 && /^[A-Z]{3}$/i.test(iso3)),
+    queryFn: async () => {
+      const res = await fetch(
+        `/api/country/${encodeURIComponent(iso3!)}/governance`
+      );
+      if (!res.ok) throw new Error(`Governance error (${res.status})`);
+      return CountryGovernanceResponseSchema.parse(await res.json());
     },
   });
 }
