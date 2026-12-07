@@ -1,15 +1,16 @@
 'use client';
 
-import { Globe2, Landmark, Network, Scale } from 'lucide-react';
+import { Globe2, Landmark, Network, Scale, Sparkles } from 'lucide-react';
 
 export type ActiveTab = 'converter' | 'leaders' | 'compare' | 'correlations';
 
 interface TopNavProps {
   activeTab: ActiveTab;
   onTabChange: (tab: ActiveTab) => void;
+  onOpenAi: () => void;
 }
 
-export function TopNav({ activeTab, onTabChange }: TopNavProps) {
+export function TopNav({ activeTab, onTabChange, onOpenAi }: TopNavProps) {
   const navItems: Array<{ id: ActiveTab; label: string; icon: typeof Globe2 }> = [
     { id: 'converter', label: 'Converter & Globe', icon: Globe2 },
     { id: 'leaders', label: 'Leaders & Banks', icon: Landmark },
@@ -55,9 +56,15 @@ export function TopNav({ activeTab, onTabChange }: TopNavProps) {
           })}
         </nav>
 
-        <div className="hidden text-xs text-muted-foreground xl:block">
-          160+ Spot FX • Live Atlas
-        </div>
+        <button
+          type="button"
+          data-testid="open-ask-ai"
+          onClick={onOpenAi}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/15 px-3 py-1.5 text-xs font-medium text-cyan-200 transition-colors hover:bg-cyan-500/25 sm:text-sm"
+        >
+          <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
+          <span>Ask AI</span>
+        </button>
       </div>
     </header>
   );

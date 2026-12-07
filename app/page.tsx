@@ -2,6 +2,7 @@
 
 import { X } from 'lucide-react';
 import { useState } from 'react';
+import { AskAiDrawer } from '@/components/ai/AskAiDrawer';
 import { CountryCompareView } from '@/components/compare/CountryCompareView';
 import { ConverterCard } from '@/components/converter/ConverterCard';
 import { CountryDrawer } from '@/components/converter/CountryDrawer';
@@ -9,12 +10,14 @@ import { CorrelationsView } from '@/components/correlations/CorrelationsView';
 import { GlobeWorkspace } from '@/components/globe/GlobeWorkspace';
 import { type ActiveTab, TopNav } from '@/components/layout/TopNav';
 import { useIntroDismissed } from '@/lib/hooks/useLocalPrefs';
+import type { AiActiveContext } from '@/lib/schemas';
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('converter');
   const [fromCurrency, setFromCurrency] = useState('USD');
   const [toCurrency, setToCurrency] = useState('INR');
   const [drawerIso3, setDrawerIso3] = useState<string | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
   const { dismissed, dismiss } = useIntroDismissed();
 
   const handleSwap = () => {
@@ -40,9 +43,20 @@ export default function HomePage() {
 
   const showGlobeWorkspace = activeTab === 'converter' || activeTab === 'leaders';
 
+  const activeContext: AiActiveContext = {
+    tab: activeTab,
+    from_currency: fromCurrency,
+    to_currency: toCurrency,
+    ...(drawerIso3 ? { selected_iso3: drawerIso3 } : {}),
+  };
+
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <TopNav activeTab={activeTab} onTabChange={setActiveTab} />
+      <TopNav
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        onOpenAi={() => setAiOpen(true)}
+      />
 
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
         {showGlobeWorkspace ? (
@@ -104,6 +118,11 @@ export default function HomePage() {
       </main>
 
       <CountryDrawer iso3={drawerIso3} onClose={() => setDrawerIso3(null)} />
+      <AskAiDrawer
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        activeContext={activeContext}
+      />
     </div>
   );
 }
