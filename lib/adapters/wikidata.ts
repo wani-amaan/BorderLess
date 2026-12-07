@@ -39,7 +39,7 @@ LIMIT 5
         Accept: 'application/sparql-results+json',
         'User-Agent': USER_AGENT,
       },
-      signal: AbortSignal.timeout(9000),
+      signal: AbortSignal.timeout(6500),
       cache: 'no-store',
     });
 

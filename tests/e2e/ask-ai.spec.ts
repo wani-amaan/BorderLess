@@ -120,3 +120,52 @@ test('Ask AI drawer sends grounded context, displays answers, and handles 429 ra
   await drawer.getByLabel('Close Ask AI drawer').click();
   await expect(drawer).toBeHidden();
 });
+test.describe('Mobile viewport (390x844)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('renders 2D map fallback and Ask AI drawer without horizontal overflow', async ({
+    page,
+  }) => {
+    await page.route('**/api/fx/rates?*', async (route) => {
+      await route.fulfill({ json: MOCK_RATES_USD });
+    });
+    await page.route('**/api/fx/history?*', async (route) => {
+      await route.fulfill({
+        json: {
+          from: 'USD',
+          to: 'INR',
+          days: 30,
+          supported: true,
+          unavailable_reason: null,
+          series: [{ date: '2026-12-06', rate: '84.25' }],
+          stats: {
+            change_pct: '0.00',
+            high: '84.25',
+            low: '84.25',
+            volatility_pct: '0.00',
+          },
+          provenance: {
+            source: 'Frankfurter (ECB)',
+            observation_date: '2026-12-06',
+            freshness_status: 'LIVE',
+          },
+        },
+      });
+    });
+
+    await page.goto('/');
+    await expect(page.getByTestId('flat-map-fallback')).toBeVisible();
+    await expect(page.getByTestId('currency-select-from')).toBeVisible();
+
+    const overflowPx = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    expect(overflowPx).toBeLessThanOrEqual(2);
+
+    await page.getByTestId('open-ask-ai').click();
+    const drawer = page.getByTestId('ask-ai-drawer');
+    await expect(drawer).toBeVisible();
+    await drawer.getByLabel('Close Ask AI drawer').click();
+    await expect(drawer).toBeHidden();
+  });
+});

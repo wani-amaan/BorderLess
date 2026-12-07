@@ -25,7 +25,7 @@ function makeJsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-describe('Module 2 API routes integration', () => {
+describe('API routes integration', () => {
   beforeEach(() => {
     vi.mocked(getSupabaseAdmin).mockReturnValue(null);
   });
