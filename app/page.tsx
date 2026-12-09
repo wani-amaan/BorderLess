@@ -14,6 +14,7 @@ export default function HomePage() {
   const [fromCurrency, setFromCurrency] = useState('USD');
   const [toCurrency, setToCurrency] = useState('INR');
   const [drawerIso3, setDrawerIso3] = useState<string | null>(null);
+  const [highlightedZoneId, setHighlightedZoneId] = useState<string | null>(null);
 
   const handleSwap = () => {
     setFromCurrency(toCurrency);
@@ -36,6 +37,11 @@ export default function HomePage() {
     setActiveTab('converter');
   };
 
+  const handleHighlightZoneOnMap = (zoneId: string) => {
+    setHighlightedZoneId(zoneId);
+    setActiveTab('converter');
+  };
+
   const showGlobeWorkspace = activeTab === 'converter' || activeTab === 'leaders';
 
   return (
@@ -50,6 +56,8 @@ export default function HomePage() {
                 mode={activeTab === 'leaders' ? 'leaders' : 'converter'}
                 fromCurrency={fromCurrency}
                 toCurrency={toCurrency}
+                highlightedZoneId={highlightedZoneId}
+                onHighlightedZoneChange={setHighlightedZoneId}
                 onSetFromCurrency={setFromCurrency}
                 onSetToCurrency={setToCurrency}
                 onOpenCountryInfo={setDrawerIso3}
@@ -78,6 +86,7 @@ export default function HomePage() {
           <PowersBlocsView
             onOpenCountryInfo={setDrawerIso3}
             onConvertCurrency={handleConvertFromAtlas}
+            onHighlightZoneOnMap={handleHighlightZoneOnMap}
           />
         )}
       </main>

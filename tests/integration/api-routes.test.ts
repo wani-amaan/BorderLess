@@ -1,3 +1,4 @@
+import { MAP_OVERLAY_ZONES, getMapOverlayZone } from '@/lib/data/officialSources';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as getCountry } from '@/app/api/country/[iso3]/route';
@@ -426,5 +427,23 @@ describe('API routes integration', () => {
     expect(gov.central_bank_url).toBe('https://www.banky-foibe.mg/');
     expect(gov.provenance.freshness_status).toBe('LIVE');
     expect(gov.provenance.source).toContain('Wikipedia Infobox');
+  });
+
+  it('provides full 27-state EU, 54-state AU, BRICS+ members and currency zone map overlays', () => {
+    const eu = getMapOverlayZone('EU');
+    const au = getMapOverlayZone('AU');
+    const brics = getMapOverlayZone('BRICS');
+    const eurozone = getMapOverlayZone('EUROZONE');
+    const cfa = getMapOverlayZone('CFA');
+    const gcc = getMapOverlayZone('GCC');
+
+    expect(MAP_OVERLAY_ZONES.length).toBeGreaterThanOrEqual(10);
+    expect(eu?.memberIso3s).toHaveLength(27);
+    expect(eu?.memberIso3s).toEqual(expect.arrayContaining(['DEU', 'FRA', 'BGR', 'SWE', 'POL']));
+    expect(au?.memberIso3s).toHaveLength(54);
+    expect(brics?.memberIso3s).toEqual(expect.arrayContaining(['IND', 'CHN', 'BRA', 'IDN']));
+    expect(eurozone?.memberIso3s).toHaveLength(21);
+    expect(cfa?.memberIso3s).toHaveLength(14);
+    expect(gcc?.memberIso3s).toHaveLength(6);
   });
 });

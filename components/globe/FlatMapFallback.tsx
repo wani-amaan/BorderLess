@@ -10,6 +10,9 @@ interface FlatMapFallbackProps {
   selectedIso3: string | null;
   fromCountry: CountryMetaItem | null;
   toCountry: CountryMetaItem | null;
+  zoneMemberIso3s?: string[];
+  zoneFillColor?: string | null;
+  zoneStrokeColor?: string | null;
   zoom: number;
   center: { x: number; y: number };
   onCenterChange: (next: { x: number; y: number }) => void;
@@ -60,6 +63,9 @@ export function FlatMapFallback({
   selectedIso3,
   fromCountry,
   toCountry,
+  zoneMemberIso3s = [],
+  zoneFillColor = null,
+  zoneStrokeColor = null,
   zoom,
   center,
   onCenterChange,
@@ -89,6 +95,8 @@ export function FlatMapFallback({
     captured: false,
   });
   const svgRef = useRef<SVGSVGElement | null>(null);
+
+  const zoneSet = useMemo(() => new Set(zoneMemberIso3s), [zoneMemberIso3s]);
 
   const projectedPaths = useMemo(() => {
     return features
@@ -248,11 +256,17 @@ export function FlatMapFallback({
             const isFrom = country.iso3 === fromIso3;
             const isTo = country.iso3 === toIso3;
             const isHover = hovered?.iso3 === country.iso3;
+            const isZoneMember = zoneSet.has(country.iso3);
 
             let fill = '#FAF8F2';
             let stroke = '#5A6772';
             let strokeWidth = 0.7;
 
+            if (isZoneMember && zoneFillColor) {
+              fill = zoneFillColor;
+              stroke = zoneStrokeColor ?? '#1E293B';
+              strokeWidth = 0.85;
+            }
             if (isHover) {
               fill = '#D0DDE7';
               stroke = '#1E293B';
@@ -285,6 +299,7 @@ export function FlatMapFallback({
                 strokeLinejoin="round"
                 vectorEffect="non-scaling-stroke"
                 data-testid={`map-country-${country.iso3}`}
+                data-zone-member={isZoneMember ? 'true' : undefined}
                 aria-label={country.name}
                 className="cursor-pointer transition-colors duration-100"
                 onMouseEnter={() =>
@@ -317,7 +332,7 @@ export function FlatMapFallback({
       </svg>
 
       {hovered && (
-        <div className="pointer-events-none absolute top-14 left-3 rounded-md border border-border bg-white/96 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-sm">
+        <div className="pointer-events-none absolute top-20 left-3 rounded-md border border-border bg-white/96 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-sm">
           {hovered.name}{' '}
           <span className="font-mono text-muted-foreground">({hovered.iso3})</span>
         </div>

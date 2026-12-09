@@ -46,6 +46,23 @@ export interface GlobalInstitutionRecord {
   officialLinks: OfficialLink[];
 }
 
+export interface MapOverlayZone {
+  id: string;
+  shortName: string;
+  name: string;
+  category: 'bloc' | 'currency_zone';
+  currencyLabel: string;
+  description: string;
+  fillColor: string;
+  strokeColor: string;
+  swatchClass: string;
+  focusLat: number;
+  focusLng: number;
+  focusAltitude: number;
+  zoom2D: number;
+  memberIso3s: string[];
+}
+
 export const MAJOR_POWER_ISO3S = [
   'IND',
   'USA',
@@ -316,6 +333,33 @@ export const COUNTRY_INSTITUTIONAL_REGISTRY: Record<string, CountryInstitutional
   },
 };
 
+export const EU_MEMBER_ISO3S = [
+  'AUT', 'BEL', 'BGR', 'HRV', 'CYP', 'CZE', 'DNK', 'EST', 'FIN',
+  'FRA', 'DEU', 'GRC', 'HUN', 'IRL', 'ITA', 'LVA', 'LTU', 'LUX',
+  'MLT', 'NLD', 'POL', 'PRT', 'ROU', 'SVK', 'SVN', 'ESP', 'SWE',
+];
+
+export const AU_MEMBER_ISO3S = [
+  'DZA', 'AGO', 'BEN', 'BWA', 'BFA', 'BDI', 'CPV', 'CMR', 'CAF',
+  'TCD', 'COM', 'COG', 'COD', 'CIV', 'DJI', 'EGY', 'GNQ', 'ERI',
+  'SWZ', 'ETH', 'GAB', 'GMB', 'GHA', 'GIN', 'GNB', 'KEN', 'LSO',
+  'LBR', 'LBY', 'MDG', 'MWI', 'MLI', 'MRT', 'MUS', 'MAR', 'MOZ',
+  'NAM', 'NER', 'NGA', 'RWA', 'STP', 'SEN', 'SYC', 'SLE', 'SOM',
+  'ZAF', 'SSD', 'SDN', 'TZA', 'TGO', 'TUN', 'UGA', 'ZMB', 'ZWE',
+];
+
+export const EUROZONE_ISO3S = [
+  'AUT', 'BEL', 'BGR', 'HRV', 'CYP', 'EST', 'FIN', 'FRA', 'DEU', 'GRC',
+  'IRL', 'ITA', 'LVA', 'LTU', 'LUX', 'MLT', 'NLD', 'PRT', 'SVK', 'SVN', 'ESP',
+];
+
+export const CFA_FRANC_ISO3S = [
+  'BEN', 'BFA', 'CIV', 'GNB', 'MLI', 'NER', 'SEN', 'TGO',
+  'CMR', 'CAF', 'TCD', 'COG', 'GNQ', 'GAB',
+];
+
+export const GCC_ISO3S = ['ARE', 'BHR', 'KWT', 'OMN', 'QAT', 'SAU'];
+
 export const REGIONAL_BLOCS: RegionalBlocRecord[] = [
   {
     id: 'EU',
@@ -326,8 +370,8 @@ export const REGIONAL_BLOCS: RegionalBlocRecord[] = [
     primaryCurrency: 'EUR',
     summary:
       'Supranational single market of 27 European states anchored by the European Central Bank and Eurostat.',
-    memberIso3s: ['DEU', 'FRA', 'ITA', 'ESP', 'NLD', 'POL', 'BEL', 'SWE', 'AUT', 'IRL'],
-    memberCurrencies: ['EUR', 'PLN', 'SEK', 'DKK', 'CZK', 'HUF'],
+    memberIso3s: EU_MEMBER_ISO3S,
+    memberCurrencies: ['EUR', 'PLN', 'SEK', 'DKK', 'CZK', 'HUF', 'RON'],
     officialLinks: [
       { label: 'European Union Portal', url: 'https://european-union.europa.eu/', kind: 'government' },
       { label: 'European Central Bank', url: 'https://www.ecb.europa.eu/', kind: 'central_bank' },
@@ -356,8 +400,8 @@ export const REGIONAL_BLOCS: RegionalBlocRecord[] = [
     headquarters: 'Rotating Presidency (NDB Shanghai)',
     summary:
       'Major emerging-market grouping focused on multilateral development finance, local-currency settlement, and South-South trade.',
-    memberIso3s: ['IND', 'CHN', 'BRA', 'RUS', 'ZAF', 'ARE', 'EGY', 'ETH', 'IRN'],
-    memberCurrencies: ['INR', 'CNY', 'BRL', 'RUB', 'ZAR', 'AED', 'EGP'],
+    memberIso3s: ['IND', 'CHN', 'BRA', 'RUS', 'ZAF', 'ARE', 'EGY', 'ETH', 'IRN', 'IDN'],
+    memberCurrencies: ['INR', 'CNY', 'BRL', 'RUB', 'ZAR', 'AED', 'EGP', 'IDR'],
     officialLinks: [
       { label: 'New Development Bank (NDB)', url: 'https://www.ndb.int/', kind: 'central_bank' },
       { label: 'InfoBRICS Portal', url: 'https://infobrics.org/', kind: 'government' },
@@ -433,15 +477,188 @@ export const REGIONAL_BLOCS: RegionalBlocRecord[] = [
     shortName: 'AU',
     headquarters: 'Addis Ababa, Ethiopia',
     summary:
-      'Continental union of 55 African member states advancing AfCFTA continental trade integration and regional monetary stability.',
-    memberIso3s: ['ZAF', 'NGA', 'EGY', 'ETH', 'KEN', 'MAR', 'GHA'],
-    memberCurrencies: ['ZAR', 'NGN', 'EGP', 'ETB', 'KES', 'MAD', 'GHS'],
+      'Continental union of African member states advancing AfCFTA continental trade integration and regional monetary stability.',
+    memberIso3s: AU_MEMBER_ISO3S,
+    memberCurrencies: ['ZAR', 'NGN', 'EGP', 'ETB', 'KES', 'MAD', 'GHS', 'XOF'],
     officialLinks: [
       { label: 'African Union', url: 'https://au.int/', kind: 'government' },
       { label: 'African Development Bank', url: 'https://www.afdb.org/en', kind: 'data_portal' },
     ],
   },
 ];
+
+function blocMembers(id: string): string[] {
+  return REGIONAL_BLOCS.find((b) => b.id === id)?.memberIso3s ?? [];
+}
+
+export const MAP_OVERLAY_ZONES: MapOverlayZone[] = [
+  {
+    id: 'EU',
+    shortName: 'EU',
+    name: 'European Union (27)',
+    category: 'bloc',
+    currencyLabel: 'EUR & EU Currencies',
+    description: 'All 27 European Union member states across the single market.',
+    fillColor: '#3B82F6',
+    strokeColor: '#1E40AF',
+    swatchClass: 'bg-blue-500',
+    focusLat: 50,
+    focusLng: 13,
+    focusAltitude: 1.45,
+    zoom2D: 2.6,
+    memberIso3s: blocMembers('EU'),
+  },
+  {
+    id: 'ASEAN',
+    shortName: 'ASEAN',
+    name: 'ASEAN (10)',
+    category: 'bloc',
+    currencyLabel: 'IDR, SGD, MYR, THB, VND, PHP',
+    description: 'Ten Southeast Asian member nations in the ASEAN economic community.',
+    fillColor: '#14B8A6',
+    strokeColor: '#0F766E',
+    swatchClass: 'bg-teal-500',
+    focusLat: 10,
+    focusLng: 108,
+    focusAltitude: 1.55,
+    zoom2D: 2.5,
+    memberIso3s: blocMembers('ASEAN'),
+  },
+  {
+    id: 'BRICS',
+    shortName: 'BRICS+',
+    name: 'BRICS+ Grouping',
+    category: 'bloc',
+    currencyLabel: 'INR, CNY, BRL, RUB, ZAR, AED, EGP, IDR',
+    description: 'Expanded emerging-market grouping across Eurasia, Africa, and South America.',
+    fillColor: '#F59E0B',
+    strokeColor: '#92400E',
+    swatchClass: 'bg-amber-500',
+    focusLat: 18,
+    focusLng: 55,
+    focusAltitude: 2.25,
+    zoom2D: 1.15,
+    memberIso3s: blocMembers('BRICS'),
+  },
+  {
+    id: 'G7',
+    shortName: 'G7',
+    name: 'Group of Seven',
+    category: 'bloc',
+    currencyLabel: 'USD, EUR, GBP, JPY, CAD',
+    description: 'Seven major advanced industrial democracies.',
+    fillColor: '#6366F1',
+    strokeColor: '#3730A3',
+    swatchClass: 'bg-indigo-500',
+    focusLat: 45,
+    focusLng: -30,
+    focusAltitude: 2.2,
+    zoom2D: 1.25,
+    memberIso3s: blocMembers('G7'),
+  },
+  {
+    id: 'G20',
+    shortName: 'G20',
+    name: 'Group of Twenty',
+    category: 'bloc',
+    currencyLabel: '19 Sovereign Reserve & Emerging FX',
+    description: 'Sovereign members of the G20 representing ~85% of global output.',
+    fillColor: '#0EA5E9',
+    strokeColor: '#0369A1',
+    swatchClass: 'bg-sky-500',
+    focusLat: 20,
+    focusLng: 20,
+    focusAltitude: 2.35,
+    zoom2D: 1.0,
+    memberIso3s: blocMembers('G20'),
+  },
+  {
+    id: 'QUAD',
+    shortName: 'Quad',
+    name: 'The Quad (Indo-Pacific)',
+    category: 'bloc',
+    currencyLabel: 'INR, USD, JPY, AUD',
+    description: 'Indo-Pacific strategic dialogue linking India, United States, Japan, and Australia.',
+    fillColor: '#A855F7',
+    strokeColor: '#6B21A8',
+    swatchClass: 'bg-purple-500',
+    focusLat: 12,
+    focusLng: 135,
+    focusAltitude: 2.25,
+    zoom2D: 1.15,
+    memberIso3s: blocMembers('QUAD'),
+  },
+  {
+    id: 'AU',
+    shortName: 'AU',
+    name: 'African Union (54)',
+    category: 'bloc',
+    currencyLabel: 'ZAR, NGN, EGP, KES, MAD, XOF',
+    description: 'African Union member states participating in AfCFTA continental integration.',
+    fillColor: '#22C55E',
+    strokeColor: '#166534',
+    swatchClass: 'bg-green-500',
+    focusLat: 3,
+    focusLng: 20,
+    focusAltitude: 1.85,
+    zoom2D: 1.9,
+    memberIso3s: blocMembers('AU'),
+  },
+  {
+    id: 'EUROZONE',
+    shortName: 'Eurozone',
+    name: 'Eurozone Monetary Union (EUR)',
+    category: 'currency_zone',
+    currencyLabel: 'EUR (21 states)',
+    description: 'EU states sharing the Euro under European Central Bank monetary policy (including Bulgaria from 2026).',
+    fillColor: '#2563EB',
+    strokeColor: '#1E3A8A',
+    swatchClass: 'bg-blue-600',
+    focusLat: 48,
+    focusLng: 11,
+    focusAltitude: 1.45,
+    zoom2D: 2.65,
+    memberIso3s: EUROZONE_ISO3S,
+  },
+  {
+    id: 'CFA',
+    shortName: 'CFA Franc',
+    name: 'CFA Franc Zones (XOF / XAF)',
+    category: 'currency_zone',
+    currencyLabel: 'XOF & XAF (14 states)',
+    description: 'West African (BCEAO XOF) & Central African (BEAC XAF) monetary unions pegged to EUR.',
+    fillColor: '#0D9488',
+    strokeColor: '#115E59',
+    swatchClass: 'bg-teal-600',
+    focusLat: 9,
+    focusLng: 6,
+    focusAltitude: 1.65,
+    zoom2D: 2.35,
+    memberIso3s: CFA_FRANC_ISO3S,
+  },
+  {
+    id: 'GCC',
+    shortName: 'GCC Peg',
+    name: 'GCC Monetary & USD-Peg Zone',
+    category: 'currency_zone',
+    currencyLabel: 'SAR, AED, QAR, OMR, BHD, KWD',
+    description: 'Gulf Cooperation Council states operating USD-anchored (and basket-anchored KWD) exchange regimes.',
+    fillColor: '#D97706',
+    strokeColor: '#78350F',
+    swatchClass: 'bg-amber-600',
+    focusLat: 24,
+    focusLng: 47,
+    focusAltitude: 1.45,
+    zoom2D: 2.9,
+    memberIso3s: GCC_ISO3S,
+  },
+];
+
+export function getMapOverlayZone(id: string | null | undefined): MapOverlayZone | undefined {
+  if (!id) return undefined;
+  const upper = id.toUpperCase();
+  return MAP_OVERLAY_ZONES.find((z) => z.id === upper);
+}
 
 export const GLOBAL_INSTITUTIONS: GlobalInstitutionRecord[] = [
   {

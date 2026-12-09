@@ -1,7 +1,7 @@
 'use client';
 
 import Globe, { type GlobeInstance } from 'globe.gl';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { CountryMetaItem, GeoFeature } from '@/lib/data/geoCurrency';
 
@@ -17,6 +17,13 @@ export interface MapZoomCommand {
   type: 'in' | 'out' | 'reset';
 }
 
+export interface ZoneCameraFocus {
+  id: string;
+  lat: number;
+  lng: number;
+  altitude: number;
+}
+
 interface EarthCanvasProps {
   features: GeoFeature[];
   fromIso3: string | null;
@@ -25,6 +32,10 @@ interface EarthCanvasProps {
   fromCountry: CountryMetaItem | null;
   toCountry: CountryMetaItem | null;
   focusCountry: CountryMetaItem | null;
+  zoneMemberIso3s?: string[];
+  zoneFillColor?: string | null;
+  zoneStrokeColor?: string | null;
+  zoneFocus?: ZoneCameraFocus | null;
   zoomCommand: MapZoomCommand | null;
   onSelectIso3: (iso3: string) => void;
 }
@@ -54,7 +65,10 @@ function getPolygonColors(
   iso: string | undefined,
   selectedIso3: string | null,
   fromIso3: string | null,
-  toIso3: string | null
+  toIso3: string | null,
+  zoneSet: Set<string>,
+  zoneFillColor: string | null,
+  zoneStrokeColor: string | null
 ): { cap: string; stroke: string } {
   if (iso && iso === selectedIso3) {
     return { cap: '#C26A1B', stroke: '#7C2D12' };
@@ -64,6 +78,9 @@ function getPolygonColors(
   }
   if (iso && iso === toIso3) {
     return { cap: '#15803D', stroke: '#0A4620' };
+  }
+  if (iso && zoneSet.has(iso) && zoneFillColor) {
+    return { cap: zoneFillColor, stroke: zoneStrokeColor ?? '#1E293B' };
   }
   return { cap: '#FAF8F2', stroke: '#64748B' };
 }
@@ -76,6 +93,10 @@ export default function EarthCanvas({
   fromCountry,
   toCountry,
   focusCountry,
+  zoneMemberIso3s = [],
+  zoneFillColor = null,
+  zoneStrokeColor = null,
+  zoneFocus = null,
   zoomCommand,
   onSelectIso3,
 }: EarthCanvasProps) {
@@ -84,15 +105,26 @@ export default function EarthCanvas({
   const isSoftwareRef = useRef<boolean>(false);
   const onSelectRef = useRef(onSelectIso3);
   const lastFocusIsoRef = useRef<string | null>(null);
+  const lastZoneFocusIdRef = useRef<string | null>(null);
+
+  const zoneSet = useMemo(() => new Set(zoneMemberIso3s), [zoneMemberIso3s]);
+
   const stateRef = useRef<{
     fromIso3: string | null;
     toIso3: string | null;
     selectedIso3: string | null;
+    zoneSet: Set<string>;
+    zoneFillColor: string | null;
+    zoneStrokeColor: string | null;
   }>({
     fromIso3,
     toIso3,
     selectedIso3,
+    zoneSet,
+    zoneFillColor,
+    zoneStrokeColor,
   });
+
   const pointerDownPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const dragDistanceRef = useRef<number>(0);
 
@@ -136,13 +168,27 @@ export default function EarthCanvas({
       })
       .polygonStrokeColor((obj: object) => {
         const iso = (obj as GeoFeature).properties.ISO_A3;
-        const { selectedIso3: sel, fromIso3: fr, toIso3: to } = stateRef.current;
-        return getPolygonColors(iso, sel, fr, to).stroke;
+        const {
+          selectedIso3: sel,
+          fromIso3: fr,
+          toIso3: to,
+          zoneSet: zs,
+          zoneFillColor: zf,
+          zoneStrokeColor: zst,
+        } = stateRef.current;
+        return getPolygonColors(iso, sel, fr, to, zs, zf, zst).stroke;
       })
       .polygonCapColor((obj: object) => {
         const iso = (obj as GeoFeature).properties.ISO_A3;
-        const { selectedIso3: sel, fromIso3: fr, toIso3: to } = stateRef.current;
-        return getPolygonColors(iso, sel, fr, to).cap;
+        const {
+          selectedIso3: sel,
+          fromIso3: fr,
+          toIso3: to,
+          zoneSet: zs,
+          zoneFillColor: zf,
+          zoneStrokeColor: zst,
+        } = stateRef.current;
+        return getPolygonColors(iso, sel, fr, to, zs, zf, zst).cap;
       })
       .polygonLabel((obj: object) => {
         const f = obj as GeoFeature;
@@ -220,6 +266,9 @@ export default function EarthCanvas({
     stateRef.current.fromIso3 = fromIso3;
     stateRef.current.toIso3 = toIso3;
     stateRef.current.selectedIso3 = selectedIso3;
+    stateRef.current.zoneSet = zoneSet;
+    stateRef.current.zoneFillColor = zoneFillColor;
+    stateRef.current.zoneStrokeColor = zoneStrokeColor;
 
     const globe = globeRef.current;
     if (!globe) return;
@@ -228,7 +277,15 @@ export default function EarthCanvas({
       const polyGroup = obj as PolygonGroup;
       if (polyGroup.__globeObjType !== 'polygon') return;
       const iso = polyGroup.__data?.data?.properties?.ISO_A3;
-      const { cap, stroke } = getPolygonColors(iso, selectedIso3, fromIso3, toIso3);
+      const { cap, stroke } = getPolygonColors(
+        iso,
+        selectedIso3,
+        fromIso3,
+        toIso3,
+        zoneSet,
+        zoneFillColor,
+        zoneStrokeColor
+      );
 
       if (polyGroup.__defaultCapMaterial) {
         polyGroup.__defaultCapMaterial.color.set(cap);
@@ -238,7 +295,15 @@ export default function EarthCanvas({
         (strokeObj.material as THREE.LineBasicMaterial).color.set(stroke);
       }
     });
-  }, [features, fromIso3, toIso3, selectedIso3]);
+  }, [
+    features,
+    fromIso3,
+    toIso3,
+    selectedIso3,
+    zoneSet,
+    zoneFillColor,
+    zoneStrokeColor,
+  ]);
 
   useEffect(() => {
     const globe = globeRef.current;
@@ -271,6 +336,30 @@ export default function EarthCanvas({
       .arcDashAnimateTime(isSoftwareRef.current ? 0 : 1800)
       .arcStroke(0.55);
   }, [fromCountry, toCountry]);
+
+  useEffect(() => {
+    const globe = globeRef.current;
+    if (!globe || !zoneFocus) {
+      lastZoneFocusIdRef.current = null;
+      return;
+    }
+    if (lastZoneFocusIdRef.current === zoneFocus.id) return;
+    lastZoneFocusIdRef.current = zoneFocus.id;
+
+    const reduced =
+      isSoftwareRef.current ||
+      (typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+    globe.pointOfView(
+      {
+        lat: zoneFocus.lat,
+        lng: zoneFocus.lng,
+        altitude: zoneFocus.altitude,
+      },
+      reduced ? 0 : 500
+    );
+  }, [zoneFocus]);
 
   useEffect(() => {
     const globe = globeRef.current;
@@ -318,11 +407,12 @@ export default function EarthCanvas({
     } else if (zoomCommand.type === 'out') {
       globe.pointOfView({ lat, lng, altitude: Math.min(3.2, alt * 1.28) }, ms);
     } else {
-      const targetLat = focusCountry?.lat ?? 22;
-      const targetLng = focusCountry?.lng ?? 78;
-      globe.pointOfView({ lat: targetLat, lng: targetLng, altitude: 2.05 }, ms);
+      const targetLat = focusCountry?.lat ?? zoneFocus?.lat ?? 22;
+      const targetLng = focusCountry?.lng ?? zoneFocus?.lng ?? 78;
+      const targetAlt = zoneFocus && !focusCountry ? zoneFocus.altitude : 2.05;
+      globe.pointOfView({ lat: targetLat, lng: targetLng, altitude: targetAlt }, ms);
     }
-  }, [zoomCommand, focusCountry]);
+  }, [zoomCommand, focusCountry, zoneFocus]);
 
   return (
     <div
