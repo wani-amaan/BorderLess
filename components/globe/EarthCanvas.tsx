@@ -4,6 +4,7 @@ import Globe, { type GlobeInstance } from 'globe.gl';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { CountryMetaItem, GeoFeature } from '@/lib/data/geoCurrency';
+import type { HqCoords } from '@/lib/data/officialSources';
 
 interface ArcDatum {
   startLat: number;
@@ -24,8 +25,18 @@ export interface ZoneCameraFocus {
   altitude: number;
 }
 
+interface GlobeLabelDatum {
+  id: string;
+  iso3: string;
+  lat: number;
+  lng: number;
+  text: string;
+  isHq: boolean;
+}
+
 interface EarthCanvasProps {
   features: GeoFeature[];
+  countriesMeta?: CountryMetaItem[];
   fromIso3: string | null;
   toIso3: string | null;
   selectedIso3: string | null;
@@ -35,6 +46,7 @@ interface EarthCanvasProps {
   zoneMemberIso3s?: string[];
   zoneFillColor?: string | null;
   zoneStrokeColor?: string | null;
+  zoneHq?: HqCoords | null;
   zoneFocus?: ZoneCameraFocus | null;
   zoomCommand: MapZoomCommand | null;
   onSelectIso3: (iso3: string) => void;
@@ -87,6 +99,7 @@ function getPolygonColors(
 
 export default function EarthCanvas({
   features,
+  countriesMeta = [],
   fromIso3,
   toIso3,
   selectedIso3,
@@ -96,6 +109,7 @@ export default function EarthCanvas({
   zoneMemberIso3s = [],
   zoneFillColor = null,
   zoneStrokeColor = null,
+  zoneHq = null,
   zoneFocus = null,
   zoomCommand,
   onSelectIso3,
@@ -108,6 +122,62 @@ export default function EarthCanvas({
   const lastZoneFocusIdRef = useRef<string | null>(null);
 
   const zoneSet = useMemo(() => new Set(zoneMemberIso3s), [zoneMemberIso3s]);
+
+  const globeLabels = useMemo<GlobeLabelDatum[]>(() => {
+    if (zoneMemberIso3s.length === 0) return [];
+
+    const metaMap = new Map<string, CountryMetaItem>();
+    for (const c of countriesMeta) {
+      metaMap.set(c.iso3, c);
+    }
+    const featureMap = new Map<string, GeoFeature>();
+    for (const f of features) {
+      featureMap.set(f.properties.ISO_A3, f);
+    }
+
+    const items: GlobeLabelDatum[] = [];
+    for (const iso3 of zoneMemberIso3s) {
+      const meta = metaMap.get(iso3);
+      const feat = featureMap.get(iso3);
+      const props = feat?.properties as
+        | (GeoFeature['properties'] & { LABEL_X?: number | null; LABEL_Y?: number | null })
+        | undefined;
+      const lat =
+        typeof props?.LABEL_Y === 'number' && Number.isFinite(props.LABEL_Y)
+          ? props.LABEL_Y
+          : meta?.lat;
+      const lng =
+        typeof props?.LABEL_X === 'number' && Number.isFinite(props.LABEL_X)
+          ? props.LABEL_X
+          : meta?.lng;
+      const text = meta?.name ?? feat?.properties.NAME ?? iso3;
+      if (typeof lat !== 'number' || typeof lng !== 'number') continue;
+
+      items.push({
+        id: iso3,
+        iso3,
+        lat,
+        lng,
+        text,
+        isHq: false,
+      });
+    }
+
+    if (zoneHq) {
+      items.push({
+        id: '__HQ__',
+        iso3: '__HQ__',
+        lat: zoneHq.lat + 0.35,
+        lng: zoneHq.lng,
+        text: `\u2605 HQ: ${zoneHq.city}`,
+        isHq: true,
+      });
+    }
+
+    return items;
+  }, [zoneMemberIso3s, countriesMeta, features, zoneHq]);
+
+  const hqPoints = useMemo(() => (zoneHq ? [zoneHq] : []), [zoneHq]);
 
   const stateRef = useRef<{
     fromIso3: string | null;
@@ -194,6 +264,38 @@ export default function EarthCanvas({
         const f = obj as GeoFeature;
         return `<div style="padding:5px 9px;background:#ffffff;border:1px solid #d2ccc0;border-radius:6px;font-size:11px;color:#111827;box-shadow:0 4px 12px rgba(17,24,39,0.12);"><strong>${f.properties.NAME}</strong> <span style="color:#5c6470;font-family:monospace;">(${f.properties.ISO_A3})</span></div>`;
       })
+      .labelLat((obj: object) => (obj as GlobeLabelDatum).lat)
+      .labelLng((obj: object) => (obj as GlobeLabelDatum).lng)
+      .labelText((obj: object) => (obj as GlobeLabelDatum).text)
+      .labelSize((obj: object) => ((obj as GlobeLabelDatum).isHq ? 1.15 : 0.68))
+      .labelDotRadius((obj: object) => ((obj as GlobeLabelDatum).isHq ? 0.52 : 0.22))
+      .labelAltitude((obj: object) => ((obj as GlobeLabelDatum).isHq ? 0.056 : 0.029))
+      .labelColor((obj: object) =>
+        (obj as GlobeLabelDatum).isHq ? '#7C2D12' : '#0F172A'
+      )
+      .labelResolution(2)
+      .onLabelClick((obj: object) => {
+        const item = obj as GlobeLabelDatum;
+        if (!item.isHq && item.iso3) {
+          onSelectRef.current(item.iso3);
+        }
+      })
+      .pointLat((obj: object) => (obj as HqCoords).lat)
+      .pointLng((obj: object) => (obj as HqCoords).lng)
+      .pointColor(() => '#D97706')
+      .pointAltitude(0.048)
+      .pointRadius(0.38)
+      .pointLabel((obj: object) => {
+        const hq = obj as HqCoords;
+        return `<div style="padding:5px 9px;background:#1e293b;border:1px solid #f59e0b;border-radius:6px;font-size:11px;color:#ffffff;">\u2605 ${hq.label}</div>`;
+      })
+      .ringLat((obj: object) => (obj as HqCoords).lat)
+      .ringLng((obj: object) => (obj as HqCoords).lng)
+      .ringAltitude(0.024)
+      .ringColor(() => '#D97706')
+      .ringMaxRadius(2.6)
+      .ringPropagationSpeed(1.4)
+      .ringRepeatPeriod(1500)
       .onPolygonHover((hoverObj: object | null) => {
         el.style.cursor = hoverObj ? 'pointer' : 'grab';
       })
@@ -260,6 +362,18 @@ export default function EarthCanvas({
     if (!globe || features.length === 0) return;
     globe.polygonsData(features);
   }, [features]);
+
+  useEffect(() => {
+    const globe = globeRef.current;
+    if (!globe) return;
+    globe.labelsData(globeLabels);
+  }, [globeLabels]);
+
+  useEffect(() => {
+    const globe = globeRef.current;
+    if (!globe) return;
+    globe.pointsData(hqPoints).ringsData(hqPoints);
+  }, [hqPoints]);
 
   // Direct Three.js material color update (<0.2ms, zero three-globe polygon rebuilds)
   useEffect(() => {

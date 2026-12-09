@@ -4,6 +4,7 @@ import {
   ArrowRightLeft,
   BarChart3,
   Building2,
+  Calendar,
   ExternalLink,
   Globe2,
   Landmark,
@@ -13,10 +14,13 @@ import {
   Search,
   ShieldCheck,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { MAP_OVERLAY_ZONES } from '@/lib/data/officialSources';
-import { useInstitutionsDashboard } from '@/lib/hooks/useBorderlessApi';
+import { CURRENCY_ZONE_RECORDS } from '@/lib/data/officialSources';
+import {
+  useCountryMetaList,
+  useInstitutionsDashboard,
+} from '@/lib/hooks/useBorderlessApi';
 
 interface PowersBlocsViewProps {
   onOpenCountryInfo: (iso3: string) => void;
@@ -25,10 +29,6 @@ interface PowersBlocsViewProps {
 }
 
 type FocusSection = 'all' | 'powers' | 'blocs' | 'global';
-
-const CURRENCY_ZONES = MAP_OVERLAY_ZONES.filter(
-  (z) => z.category === 'currency_zone'
-);
 
 function formatCompactUsd(val: number | null): string {
   if (val === null || !Number.isFinite(val)) return 'N/A';
@@ -52,8 +52,17 @@ export function PowersBlocsView({
 }: PowersBlocsViewProps) {
   const { data, isLoading, isError, refetch, isFetching } =
     useInstitutionsDashboard();
+  const { data: countriesMeta = [] } = useCountryMetaList();
   const [section, setSection] = useState<FocusSection>('all');
   const [query, setQuery] = useState('');
+
+  const isoToName = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of countriesMeta) {
+      map.set(c.iso3, c.name);
+    }
+    return map;
+  }, [countriesMeta]);
 
   const normalizedQuery = query.trim().toLowerCase();
 
@@ -75,21 +84,33 @@ export function PowersBlocsView({
         (b) =>
           b.name.toLowerCase().includes(normalizedQuery) ||
           b.short_name.toLowerCase().includes(normalizedQuery) ||
+          b.headquarters.toLowerCase().includes(normalizedQuery) ||
+          (b.mandate_focus ?? '').toLowerCase().includes(normalizedQuery) ||
           b.summary.toLowerCase().includes(normalizedQuery) ||
-          b.member_iso3s.some((m) => m.toLowerCase().includes(normalizedQuery))
+          b.member_iso3s.some(
+            (m) =>
+              m.toLowerCase().includes(normalizedQuery) ||
+              (isoToName.get(m) ?? '').toLowerCase().includes(normalizedQuery)
+          )
       )
     : blocs;
 
   const filteredCurrencyZones = normalizedQuery
-    ? CURRENCY_ZONES.filter(
+    ? CURRENCY_ZONE_RECORDS.filter(
         (z) =>
           z.name.toLowerCase().includes(normalizedQuery) ||
           z.shortName.toLowerCase().includes(normalizedQuery) ||
+          z.headquarters.toLowerCase().includes(normalizedQuery) ||
+          z.mandateFocus.toLowerCase().includes(normalizedQuery) ||
           z.currencyLabel.toLowerCase().includes(normalizedQuery) ||
           z.description.toLowerCase().includes(normalizedQuery) ||
-          z.memberIso3s.some((m) => m.toLowerCase().includes(normalizedQuery))
+          z.memberIso3s.some(
+            (m) =>
+              m.toLowerCase().includes(normalizedQuery) ||
+              (isoToName.get(m) ?? '').toLowerCase().includes(normalizedQuery)
+          )
       )
-    : CURRENCY_ZONES;
+    : CURRENCY_ZONE_RECORDS;
 
   const globalInstitutions = data?.global_institutions ?? [];
   const filteredGlobal = normalizedQuery
@@ -115,10 +136,10 @@ export function PowersBlocsView({
               <span>Multi-Source Sovereign &amp; Multilateral Directory</span>
             </div>
             <h1 className="font-display mt-1 text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
-              Major Powers, Regional Blocs &amp; Global Institutions
+              Major Powers, Regional Blocs &amp; Currency Zones
             </h1>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              Live macro indicators and spot FX backed by World Bank Open Data, IMF DataMapper, ExchangeRate-API, Frankfurter (ECB), and Wikidata &mdash; paired with verified direct portals to central banks and international institutions.
+              Live macro indicators and spot FX backed by World Bank Open Data, IMF DataMapper, ExchangeRate-API, Frankfurter (ECB), and Wikidata &mdash; paired with verified portals and interactive Leaders &amp; Banks map overlays.
             </p>
           </div>
 
@@ -144,7 +165,7 @@ export function PowersBlocsView({
               [
                 { id: 'all', label: 'All Views' },
                 { id: 'powers', label: 'Major Powers' },
-                { id: 'blocs', label: 'Regional Blocs & Currency Zones' },
+                { id: 'blocs', label: `Regional Blocs & Currency (${blocs.length + CURRENCY_ZONE_RECORDS.length})` },
                 { id: 'global', label: 'UN, ICJ & Global Bodies' },
               ] as const
             ).map((item) => {
@@ -154,7 +175,7 @@ export function PowersBlocsView({
                   key={item.id}
                   type="button"
                   onClick={() => setSection(item.id)}
-                  className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`min-h-[36px] rounded-md border px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-0 ${
                     active
                       ? 'border-primary bg-primary text-white'
                       : 'border-border bg-[#f8f6f1] text-foreground hover:border-primary/40 hover:bg-white'
@@ -166,14 +187,14 @@ export function PowersBlocsView({
             })}
           </div>
 
-          <div className="relative w-full sm:w-72">
+          <div className="relative w-full sm:w-80">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter India, RBI, EU, Eurozone, CFA, UN..."
-              className="h-8 w-full rounded-md border border-border bg-[#f8f6f1] pr-3 pl-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:bg-white focus:outline-none"
+              placeholder="Filter India, EU, NATO, OPEC, Eurozone, USD, UN..."
+              className="h-9 w-full rounded-md border border-border bg-[#f8f6f1] pr-3 pl-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:bg-white focus:outline-none sm:h-8"
             />
           </div>
         </div>
@@ -228,7 +249,7 @@ export function PowersBlocsView({
                     <div
                       key={power.iso3}
                       data-testid={`power-card-${power.iso3}`}
-                      className="flex flex-col justify-between rounded-xl border border-border bg-white p-4 shadow-2xs"
+                      className="flex flex-col justify-between rounded-xl border border-border bg-white p-4 shadow-2xs sm:p-5"
                     >
                       <div className="space-y-3">
                         <div className="flex items-start justify-between gap-3 border-b border-border/80 pb-3">
@@ -259,7 +280,7 @@ export function PowersBlocsView({
                         </div>
 
                         <div className="rounded-lg border border-border/80 bg-[#f8f6f1] px-3 py-2 text-xs">
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-muted-foreground">Central Bank</span>
                             <span className="text-right font-medium text-foreground">
                               {power.central_bank}
@@ -373,13 +394,18 @@ export function PowersBlocsView({
           )}
 
           {showBlocs && (
-            <section aria-label="Regional Blocs" className="space-y-4">
+            <section aria-label="Regional Blocs" className="space-y-5">
               <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <Globe2 className="h-4 w-4 text-primary" />
-                  <h2 className="font-display text-xl font-medium text-foreground">
-                    Regional &amp; Geopolitical Blocs
-                  </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Globe2 className="h-4 w-4 text-primary" />
+                    <h2 className="font-display text-xl font-medium text-foreground">
+                      Regional &amp; Geopolitical Blocs ({filteredBlocs.length})
+                    </h2>
+                  </div>
+                  <span className="text-[11px] text-muted-foreground">
+                    Highlight any bloc to view all member names &amp; HQ marker on Leaders &amp; Banks map
+                  </span>
                 </div>
 
                 {filteredBlocs.length === 0 ? (
@@ -392,11 +418,11 @@ export function PowersBlocsView({
                       <div
                         key={bloc.id}
                         data-testid={`bloc-card-${bloc.id}`}
-                        className="flex flex-col justify-between rounded-xl border border-border bg-white p-4 shadow-2xs"
+                        className="flex flex-col justify-between rounded-xl border border-border bg-white p-4 shadow-2xs sm:p-5"
                       >
                         <div className="space-y-3">
-                          <div className="flex items-start justify-between gap-3 border-b border-border/80 pb-3">
-                            <div>
+                          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/80 pb-3">
+                            <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="rounded-md border border-primary/25 bg-accent px-2 py-0.5 font-mono text-xs font-semibold text-primary">
                                   {bloc.short_name}
@@ -405,9 +431,21 @@ export function PowersBlocsView({
                                   {bloc.name}
                                 </h3>
                               </div>
-                              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                                HQ / Coordination: {bloc.headquarters} &bull; {bloc.member_iso3s.length} member states
-                              </p>
+                              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                                <span className="inline-flex items-center gap-1">
+                                  <MapPin className="h-3 w-3 text-amber-600" />
+                                  HQ: {bloc.headquarters}
+                                </span>
+                                {bloc.founded_year && (
+                                  <span className="inline-flex items-center gap-1 font-mono">
+                                    <Calendar className="h-3 w-3 text-primary" />
+                                    Est. {bloc.founded_year}
+                                  </span>
+                                )}
+                                <span className="font-mono font-medium text-foreground">
+                                  {bloc.member_iso3s.length} states
+                                </span>
+                              </div>
                             </div>
 
                             {bloc.primary_currency && bloc.primary_rate_per_usd && (
@@ -417,6 +455,12 @@ export function PowersBlocsView({
                               </div>
                             )}
                           </div>
+
+                          {bloc.mandate_focus && (
+                            <div className="inline-block rounded-md border border-border/80 bg-[#f8f6f1] px-2.5 py-0.5 text-[11px] font-medium text-primary">
+                              {bloc.mandate_focus}
+                            </div>
+                          )}
 
                           <p className="text-xs leading-relaxed text-muted-foreground">
                             {bloc.summary}
@@ -484,7 +528,7 @@ export function PowersBlocsView({
 
                           <div>
                             <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">
-                              Inspect Member Country Macro
+                              Member States (Click for 10Y Macro)
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5">
                               {bloc.member_iso3s.slice(0, 10).map((iso) => (
@@ -492,9 +536,9 @@ export function PowersBlocsView({
                                   key={iso}
                                   type="button"
                                   onClick={() => onOpenCountryInfo(iso)}
-                                  className="rounded-md border border-border bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-primary"
+                                  className="rounded-md border border-border bg-white px-2 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-primary"
                                 >
-                                  {iso}
+                                  {isoToName.get(iso) ?? iso}
                                 </button>
                               ))}
                               {bloc.member_iso3s.length > 10 && (
@@ -526,7 +570,7 @@ export function PowersBlocsView({
                             size="sm"
                             data-testid={`highlight-bloc-${bloc.id}`}
                             onClick={() => onHighlightZoneOnMap(bloc.id)}
-                            className="h-7 gap-1 px-2.5 text-xs"
+                            className="h-8 gap-1 px-3 text-xs sm:h-7"
                           >
                             <MapPin className="h-3 w-3" />
                             Highlight on Map
@@ -540,25 +584,30 @@ export function PowersBlocsView({
 
               {filteredCurrencyZones.length > 0 && (
                 <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-primary" />
-                    <h3 className="font-display text-lg font-medium text-foreground">
-                      Currency &amp; Monetary Zones &mdash; Map Overlays
-                    </h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <MapPin className="h-4 w-4 text-primary" />
+                      <h3 className="font-display text-lg font-medium text-foreground">
+                        Currency &amp; Monetary Zones ({filteredCurrencyZones.length})
+                      </h3>
+                    </div>
+                    <span className="text-[11px] text-muted-foreground">
+                      Currency unions, fixed FX pegs &amp; dollarized territories
+                    </span>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                     {filteredCurrencyZones.map((zone) => (
                       <div
                         key={zone.id}
                         data-testid={`currency-zone-card-${zone.id}`}
                         className="flex flex-col justify-between rounded-xl border border-border bg-white p-4 shadow-2xs"
                       >
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between gap-2 border-b border-border/80 pb-2">
-                            <div className="flex items-center gap-2">
+                        <div className="space-y-2.5">
+                          <div className="flex items-start justify-between gap-2 border-b border-border/80 pb-2">
+                            <div className="flex min-w-0 items-center gap-2">
                               <span
-                                className={`h-2.5 w-2.5 shrink-0 rounded-xs ${zone.swatchClass}`}
+                                className={`mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full ${zone.swatchClass}`}
                               />
                               <h4 className="font-display text-base font-medium text-foreground">
                                 {zone.name}
@@ -568,24 +617,67 @@ export function PowersBlocsView({
                               {zone.memberIso3s.length} states
                             </span>
                           </div>
-                          <div className="font-mono text-[11px] font-medium text-primary">
-                            {zone.currencyLabel}
+
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="h-3 w-3 text-amber-600" />
+                              HQ: {zone.headquarters}
+                            </span>
+                            <span className="font-mono">Est. {zone.foundedYear}</span>
                           </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded border border-primary/20 bg-accent px-2 py-0.5 font-mono text-[11px] font-semibold text-primary">
+                              {zone.currencyLabel}
+                            </span>
+                            <span className="rounded border border-border/80 bg-[#f8f6f1] px-2 py-0.5 text-[10px] text-foreground/80">
+                              {zone.mandateFocus}
+                            </span>
+                          </div>
+
                           <p className="text-xs leading-relaxed text-muted-foreground">
                             {zone.description}
                           </p>
+
+                          <div className="flex flex-wrap gap-1">
+                            {zone.memberIso3s.slice(0, 8).map((iso) => (
+                              <button
+                                key={iso}
+                                type="button"
+                                onClick={() => onOpenCountryInfo(iso)}
+                                className="rounded border border-border bg-[#f8f6f1] px-1.5 py-0.5 text-[10px] font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-white hover:text-primary"
+                              >
+                                {isoToName.get(iso) ?? iso}
+                              </button>
+                            ))}
+                            {zone.memberIso3s.length > 8 && (
+                              <span className="px-1 font-mono text-[10px] text-muted-foreground">
+                                +{zone.memberIso3s.length - 8} more
+                              </span>
+                            )}
+                          </div>
                         </div>
 
-                        <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/80 pt-3">
-                          <span className="truncate font-mono text-[10px] text-muted-foreground">
-                            {zone.memberIso3s.slice(0, 6).join(', ')}
-                            {zone.memberIso3s.length > 6 ? '...' : ''}
-                          </span>
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/80 pt-3">
+                          <div className="flex flex-wrap gap-1.5">
+                            {zone.officialLinks.slice(0, 1).map((link) => (
+                              <a
+                                key={link.url}
+                                href={link.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-md border border-border bg-[#f8f6f1] px-2 py-1 text-[10px] font-medium text-primary hover:bg-accent"
+                              >
+                                <span>{link.label}</span>
+                                <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            ))}
+                          </div>
                           <Button
                             size="sm"
                             data-testid={`highlight-zone-${zone.id}`}
                             onClick={() => onHighlightZoneOnMap(zone.id)}
-                            className="h-7 shrink-0 gap-1 px-2.5 text-xs"
+                            className="h-8 shrink-0 gap-1 px-2.5 text-xs sm:h-7"
                           >
                             <MapPin className="h-3 w-3" />
                             Highlight on Map

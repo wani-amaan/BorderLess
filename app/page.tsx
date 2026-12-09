@@ -39,7 +39,7 @@ export default function HomePage() {
 
   const handleHighlightZoneOnMap = (zoneId: string) => {
     setHighlightedZoneId(zoneId);
-    setActiveTab('converter');
+    setActiveTab('leaders');
   };
 
   const showGlobeWorkspace = activeTab === 'converter' || activeTab === 'leaders';

@@ -11,6 +11,13 @@ export interface OfficialLink {
     | 'treaty';
 }
 
+export interface HqCoords {
+  city: string;
+  label: string;
+  lat: number;
+  lng: number;
+}
+
 export interface CountryInstitutionalRecord {
   iso3: string;
   roleSummary: string;
@@ -28,11 +35,36 @@ export interface RegionalBlocRecord {
   name: string;
   shortName: string;
   headquarters: string;
+  hqCoords: HqCoords | null;
+  foundedYear: number;
+  mandateFocus: string;
   macroIso3?: string;
   primaryCurrency?: string;
   summary: string;
   memberIso3s: string[];
   memberCurrencies: string[];
+  officialLinks: OfficialLink[];
+}
+
+export interface CurrencyZoneRecord {
+  id: string;
+  name: string;
+  shortName: string;
+  headquarters: string;
+  hqCoords: HqCoords | null;
+  foundedYear: number;
+  mandateFocus: string;
+  currencyLabel: string;
+  keyCurrencies: string[];
+  description: string;
+  fillColor: string;
+  strokeColor: string;
+  swatchClass: string;
+  focusLat: number;
+  focusLng: number;
+  focusAltitude: number;
+  zoom2D: number;
+  memberIso3s: string[];
   officialLinks: OfficialLink[];
 }
 
@@ -51,7 +83,13 @@ export interface MapOverlayZone {
   shortName: string;
   name: string;
   category: 'bloc' | 'currency_zone';
+  headquarters: string;
+  hqCoords: HqCoords | null;
+  foundedYear: number;
+  mandateFocus: string;
   currencyLabel: string;
+  keyCurrencies: string[];
+  officialUrl: string | null;
   description: string;
   fillColor: string;
   strokeColor: string;
@@ -348,6 +386,47 @@ export const AU_MEMBER_ISO3S = [
   'ZAF', 'SSD', 'SDN', 'TZA', 'TGO', 'TUN', 'UGA', 'ZMB', 'ZWE',
 ];
 
+export const OECD_MEMBER_ISO3S = [
+  'AUS', 'AUT', 'BEL', 'CAN', 'CHL', 'COL', 'CRI', 'CZE', 'DNK', 'EST',
+  'FIN', 'FRA', 'DEU', 'GRC', 'HUN', 'ISL', 'IRL', 'ISR', 'ITA', 'JPN',
+  'KOR', 'LVA', 'LTU', 'LUX', 'MEX', 'NLD', 'NZL', 'NOR', 'POL', 'PRT',
+  'SVK', 'SVN', 'ESP', 'SWE', 'CHE', 'TUR', 'GBR', 'USA',
+];
+
+export const NATO_MEMBER_ISO3S = [
+  'ALB', 'BEL', 'BGR', 'CAN', 'HRV', 'CZE', 'DNK', 'EST', 'FIN', 'FRA',
+  'DEU', 'GRC', 'HUN', 'ISL', 'ITA', 'LVA', 'LTU', 'LUX', 'MNE', 'NLD',
+  'MKD', 'NOR', 'POL', 'PRT', 'ROU', 'SVK', 'SVN', 'ESP', 'SWE', 'TUR',
+  'GBR', 'USA',
+];
+
+export const OPEC_MEMBER_ISO3S = [
+  'DZA', 'COG', 'GNQ', 'GAB', 'IRN', 'IRQ', 'KWT', 'LBY', 'NGA', 'SAU', 'ARE', 'VEN',
+];
+
+export const MERCOSUR_MEMBER_ISO3S = ['ARG', 'BRA', 'PRY', 'URY', 'BOL'];
+
+export const USMCA_MEMBER_ISO3S = ['USA', 'CAN', 'MEX'];
+
+export const SCO_MEMBER_ISO3S = [
+  'CHN', 'RUS', 'IND', 'PAK', 'KAZ', 'KGZ', 'TJK', 'UZB', 'IRN', 'BLR',
+];
+
+export const RCEP_MEMBER_ISO3S = [
+  'AUS', 'BRN', 'KHM', 'CHN', 'IDN', 'JPN', 'KOR', 'LAO',
+  'MYS', 'MMR', 'NZL', 'PHL', 'SGP', 'THA', 'VNM',
+];
+
+export const SAARC_MEMBER_ISO3S = [
+  'AFG', 'BGD', 'BTN', 'IND', 'MDV', 'NPL', 'PAK', 'LKA',
+];
+
+export const ECOWAS_MEMBER_ISO3S = [
+  'BEN', 'CPV', 'CIV', 'GMB', 'GHA', 'GIN', 'GNB', 'LBR', 'NGA', 'SEN', 'SLE', 'TGO',
+];
+
+export const EFTA_MEMBER_ISO3S = ['ISL', 'LIE', 'NOR', 'CHE'];
+
 export const EUROZONE_ISO3S = [
   'AUT', 'BEL', 'BGR', 'HRV', 'CYP', 'EST', 'FIN', 'FRA', 'DEU', 'GRC',
   'IRL', 'ITA', 'LVA', 'LTU', 'LUX', 'MLT', 'NLD', 'PRT', 'SVK', 'SVN', 'ESP',
@@ -360,12 +439,30 @@ export const CFA_FRANC_ISO3S = [
 
 export const GCC_ISO3S = ['ARE', 'BHR', 'KWT', 'OMN', 'QAT', 'SAU'];
 
+export const USD_ZONE_ISO3S = ['USA', 'ECU', 'SLV', 'PAN', 'TLS', 'MHL', 'FSM', 'PLW'];
+
+export const ECCU_ISO3S = ['ATG', 'DMA', 'GRD', 'KNA', 'LCA', 'VCT'];
+
+export const CMA_ZAR_ISO3S = ['ZAF', 'NAM', 'LSO', 'SWZ'];
+
+export const CHF_UNION_ISO3S = ['CHE', 'LIE'];
+
+export const INR_PEG_ISO3S = ['IND', 'BTN', 'NPL'];
+
 export const REGIONAL_BLOCS: RegionalBlocRecord[] = [
   {
     id: 'EU',
     name: 'European Union',
     shortName: 'EU',
-    headquarters: 'Brussels & Frankfurt',
+    headquarters: 'Brussels, Belgium & Frankfurt',
+    hqCoords: {
+      city: 'Brussels',
+      label: 'EU HQ (Brussels, Belgium)',
+      lat: 50.8503,
+      lng: 4.3517,
+    },
+    foundedYear: 1993,
+    mandateFocus: 'Single Market & Monetary Union',
     macroIso3: 'EUU',
     primaryCurrency: 'EUR',
     summary:
@@ -384,6 +481,14 @@ export const REGIONAL_BLOCS: RegionalBlocRecord[] = [
     name: 'Association of Southeast Asian Nations',
     shortName: 'ASEAN',
     headquarters: 'Jakarta, Indonesia',
+    hqCoords: {
+      city: 'Jakarta',
+      label: 'ASEAN Secretariat (Jakarta)',
+      lat: -6.2088,
+      lng: 106.8456,
+    },
+    foundedYear: 1967,
+    mandateFocus: 'Southeast Asian Trade & Payments',
     summary:
       'Ten-nation Southeast Asian economic and diplomatic community driving regional trade and payment connectivity.',
     memberIso3s: ['IDN', 'SGP', 'MYS', 'THA', 'VNM', 'PHL', 'BRN', 'KHM', 'LAO', 'MMR'],
@@ -397,7 +502,15 @@ export const REGIONAL_BLOCS: RegionalBlocRecord[] = [
     id: 'BRICS',
     name: 'BRICS+ Grouping',
     shortName: 'BRICS+',
-    headquarters: 'Rotating Presidency (NDB Shanghai)',
+    headquarters: 'Shanghai (New Development Bank HQ)',
+    hqCoords: {
+      city: 'Shanghai',
+      label: 'NDB / BRICS+ HQ (Shanghai)',
+      lat: 31.2304,
+      lng: 121.4737,
+    },
+    foundedYear: 2009,
+    mandateFocus: 'Emerging Market Finance & Trade',
     summary:
       'Major emerging-market grouping focused on multilateral development finance, local-currency settlement, and South-South trade.',
     memberIso3s: ['IND', 'CHN', 'BRA', 'RUS', 'ZAF', 'ARE', 'EGY', 'ETH', 'IRN', 'IDN'],
@@ -411,7 +524,10 @@ export const REGIONAL_BLOCS: RegionalBlocRecord[] = [
     id: 'G7',
     name: 'Group of Seven',
     shortName: 'G7',
-    headquarters: 'Rotating Presidency',
+    headquarters: 'Rotating Presidency (No fixed HQ)',
+    hqCoords: null,
+    foundedYear: 1975,
+    mandateFocus: 'Advanced Industrialized Economies',
     summary:
       'Forum of major advanced industrialized democracies coordinating macroeconomic stability, FX policy, and financial regulation.',
     memberIso3s: ['USA', 'GBR', 'FRA', 'DEU', 'ITA', 'CAN', 'JPN'],
@@ -425,29 +541,15 @@ export const REGIONAL_BLOCS: RegionalBlocRecord[] = [
     id: 'G20',
     name: 'Group of Twenty',
     shortName: 'G20',
-    headquarters: 'Rotating Presidency',
+    headquarters: 'Rotating Presidency (No fixed HQ)',
+    hqCoords: null,
+    foundedYear: 1999,
+    mandateFocus: 'Global Macro & Financial Governance',
     summary:
       'Premier forum for global economic cooperation representing ~85% of world GDP, combining G7 and major emerging powers.',
     memberIso3s: [
-      'IND',
-      'USA',
-      'CHN',
-      'DEU',
-      'JPN',
-      'GBR',
-      'FRA',
-      'BRA',
-      'ITA',
-      'CAN',
-      'KOR',
-      'AUS',
-      'IDN',
-      'SAU',
-      'MEX',
-      'ZAF',
-      'TUR',
-      'ARG',
-      'RUS',
+      'IND', 'USA', 'CHN', 'DEU', 'JPN', 'GBR', 'FRA', 'BRA', 'ITA', 'CAN',
+      'KOR', 'AUS', 'IDN', 'SAU', 'MEX', 'ZAF', 'TUR', 'ARG', 'RUS',
     ],
     memberCurrencies: ['USD', 'INR', 'EUR', 'CNY', 'JPY', 'GBP', 'BRL', 'KRW', 'AUD', 'IDR', 'SAR'],
     officialLinks: [
@@ -459,7 +561,10 @@ export const REGIONAL_BLOCS: RegionalBlocRecord[] = [
     id: 'QUAD',
     name: 'The Quad (Indo-Pacific)',
     shortName: 'Quad',
-    headquarters: 'Indo-Pacific Diplomatic Grouping',
+    headquarters: 'Indo-Pacific Dialogue (No fixed HQ)',
+    hqCoords: null,
+    foundedYear: 2007,
+    mandateFocus: 'Indo-Pacific Security & Supply Chains',
     summary:
       'Strategic and economic partnership linking India, the United States, Japan, and Australia across technology, supply chains, and maritime security.',
     memberIso3s: ['IND', 'USA', 'JPN', 'AUS'],
@@ -476,6 +581,14 @@ export const REGIONAL_BLOCS: RegionalBlocRecord[] = [
     name: 'African Union',
     shortName: 'AU',
     headquarters: 'Addis Ababa, Ethiopia',
+    hqCoords: {
+      city: 'Addis Ababa',
+      label: 'African Union HQ (Addis Ababa)',
+      lat: 9.032,
+      lng: 38.7469,
+    },
+    foundedYear: 2002,
+    mandateFocus: 'AfCFTA Continental Integration',
     summary:
       'Continental union of African member states advancing AfCFTA continental trade integration and regional monetary stability.',
     memberIso3s: AU_MEMBER_ISO3S,
@@ -485,132 +598,232 @@ export const REGIONAL_BLOCS: RegionalBlocRecord[] = [
       { label: 'African Development Bank', url: 'https://www.afdb.org/en', kind: 'data_portal' },
     ],
   },
+  {
+    id: 'OECD',
+    name: 'OECD Economic Forum',
+    shortName: 'OECD',
+    headquarters: 'Paris, France',
+    hqCoords: {
+      city: 'Paris',
+      label: 'OECD HQ (Paris, France)',
+      lat: 48.8566,
+      lng: 2.3522,
+    },
+    foundedYear: 1961,
+    mandateFocus: 'Global Economic Standards & Tax Policy',
+    summary:
+      '38-member intergovernmental economic organization benchmarking CPI, GDP productivity, and fiscal transparency.',
+    memberIso3s: OECD_MEMBER_ISO3S,
+    memberCurrencies: ['USD', 'EUR', 'JPY', 'GBP', 'CAD', 'AUD', 'CHF', 'KRW'],
+    officialLinks: [
+      { label: 'OECD Official Portal', url: 'https://www.oecd.org/', kind: 'government' },
+      { label: 'OECD Data Explorer', url: 'https://data-explorer.oecd.org/', kind: 'data_portal' },
+    ],
+  },
+  {
+    id: 'NATO',
+    name: 'North Atlantic Treaty Organization',
+    shortName: 'NATO',
+    headquarters: 'Brussels, Belgium',
+    hqCoords: {
+      city: 'Brussels',
+      label: 'NATO HQ (Brussels, Belgium)',
+      lat: 50.878,
+      lng: 4.426,
+    },
+    foundedYear: 1949,
+    mandateFocus: 'Euro-Atlantic Collective Defense',
+    summary:
+      '32-nation transatlantic political and defense alliance across North America and Europe.',
+    memberIso3s: NATO_MEMBER_ISO3S,
+    memberCurrencies: ['USD', 'EUR', 'GBP', 'CAD', 'TRY', 'PLN', 'NOK', 'SEK'],
+    officialLinks: [
+      { label: 'NATO Official Portal', url: 'https://www.nato.int/', kind: 'treaty' },
+    ],
+  },
+  {
+    id: 'OPEC',
+    name: 'OPEC Petroleum Producers',
+    shortName: 'OPEC',
+    headquarters: 'Vienna, Austria',
+    hqCoords: {
+      city: 'Vienna',
+      label: 'OPEC Secretariat (Vienna)',
+      lat: 48.2082,
+      lng: 16.3738,
+    },
+    foundedYear: 1960,
+    mandateFocus: 'Global Energy Supply Coordination',
+    summary:
+      'Intergovernmental oil-exporting organization coordinating petroleum production quotas and energy market stability.',
+    memberIso3s: OPEC_MEMBER_ISO3S,
+    memberCurrencies: ['SAR', 'AED', 'KWD', 'NGN', 'DZD', 'LYD', 'IQD'],
+    officialLinks: [
+      { label: 'OPEC Secretariat', url: 'https://www.opec.org/', kind: 'data_portal' },
+    ],
+  },
+  {
+    id: 'MERCOSUR',
+    name: 'Mercosur (Southern Common Market)',
+    shortName: 'Mercosur',
+    headquarters: 'Montevideo, Uruguay',
+    hqCoords: {
+      city: 'Montevideo',
+      label: 'Mercosur HQ (Montevideo)',
+      lat: -34.9011,
+      lng: -56.1645,
+    },
+    foundedYear: 1991,
+    mandateFocus: 'South American Customs Union',
+    summary:
+      'South American trade and customs bloc uniting Brazil, Argentina, Uruguay, Paraguay, and Bolivia.',
+    memberIso3s: MERCOSUR_MEMBER_ISO3S,
+    memberCurrencies: ['BRL', 'ARS', 'UYU', 'PYG', 'BOB'],
+    officialLinks: [
+      { label: 'Mercosur Official', url: 'https://www.mercosur.int/en/', kind: 'treaty' },
+    ],
+  },
+  {
+    id: 'USMCA',
+    name: 'USMCA North American Pact',
+    shortName: 'USMCA',
+    headquarters: 'Trilateral Secretariat (No fixed HQ)',
+    hqCoords: null,
+    foundedYear: 2020,
+    mandateFocus: 'North American Free Trade Zone',
+    summary:
+      'Free trade pact governing goods, autos, digital trade, and investment across the United States, Canada, and Mexico.',
+    memberIso3s: USMCA_MEMBER_ISO3S,
+    memberCurrencies: ['USD', 'CAD', 'MXN'],
+    officialLinks: [
+      { label: 'USMCA Secretariat', url: 'https://can-mex-usa-sec.org/', kind: 'treaty' },
+    ],
+  },
+  {
+    id: 'SCO',
+    name: 'Shanghai Cooperation Organisation',
+    shortName: 'SCO',
+    headquarters: 'Beijing, China',
+    hqCoords: {
+      city: 'Beijing',
+      label: 'SCO Secretariat (Beijing)',
+      lat: 39.9042,
+      lng: 116.4074,
+    },
+    foundedYear: 2001,
+    mandateFocus: 'Eurasian Security & Trade Corridor',
+    summary:
+      'Ten-member Eurasian intergovernmental organization coordinating regional security, energy transit, and local-currency trade.',
+    memberIso3s: SCO_MEMBER_ISO3S,
+    memberCurrencies: ['CNY', 'RUB', 'INR', 'PKR', 'KZT', 'UZS', 'IRR'],
+    officialLinks: [
+      { label: 'SCO Secretariat', url: 'https://eng.sectsco.org/', kind: 'government' },
+    ],
+  },
+  {
+    id: 'RCEP',
+    name: 'Regional Comprehensive Economic Partnership',
+    shortName: 'RCEP',
+    headquarters: 'Jakarta, Indonesia',
+    hqCoords: {
+      city: 'Jakarta',
+      label: 'RCEP / ASEAN Secretariat (Jakarta)',
+      lat: -6.2088,
+      lng: 106.8456,
+    },
+    foundedYear: 2020,
+    mandateFocus: 'Asia-Pacific Mega Free Trade Area',
+    summary:
+      'World’s largest free trade agreement by GDP and population spanning ASEAN, China, Japan, South Korea, Australia, and New Zealand.',
+    memberIso3s: RCEP_MEMBER_ISO3S,
+    memberCurrencies: ['CNY', 'JPY', 'KRW', 'AUD', 'SGD', 'IDR', 'THB', 'MYR'],
+    officialLinks: [
+      { label: 'RCEP Portal (ASEAN)', url: 'https://rcepsec.org/', kind: 'treaty' },
+    ],
+  },
+  {
+    id: 'SAARC',
+    name: 'South Asian Association for Regional Cooperation',
+    shortName: 'SAARC',
+    headquarters: 'Kathmandu, Nepal',
+    hqCoords: {
+      city: 'Kathmandu',
+      label: 'SAARC Secretariat (Kathmandu)',
+      lat: 27.7172,
+      lng: 85.324,
+    },
+    foundedYear: 1985,
+    mandateFocus: 'South Asian Regional Cooperation',
+    summary:
+      'Eight-nation South Asian diplomatic and development organization headquartered in Kathmandu.',
+    memberIso3s: SAARC_MEMBER_ISO3S,
+    memberCurrencies: ['INR', 'PKR', 'BDT', 'LKR', 'NPR', 'AFN', 'BTN', 'MVR'],
+    officialLinks: [
+      { label: 'SAARC Secretariat', url: 'https://www.saarc-sec.org/', kind: 'government' },
+    ],
+  },
+  {
+    id: 'ECOWAS',
+    name: 'Economic Community of West African States',
+    shortName: 'ECOWAS',
+    headquarters: 'Abuja, Nigeria',
+    hqCoords: {
+      city: 'Abuja',
+      label: 'ECOWAS Commission (Abuja)',
+      lat: 9.0765,
+      lng: 7.3986,
+    },
+    foundedYear: 1975,
+    mandateFocus: 'West African Common Market',
+    summary:
+      'West African economic union coordinating cross-border customs, infrastructure, and monetary convergence.',
+    memberIso3s: ECOWAS_MEMBER_ISO3S,
+    memberCurrencies: ['NGN', 'GHS', 'XOF', 'GMD', 'GNF', 'SLL', 'CVE'],
+    officialLinks: [
+      { label: 'ECOWAS Commission', url: 'https://www.ecowas.int/', kind: 'government' },
+    ],
+  },
+  {
+    id: 'EFTA',
+    name: 'European Free Trade Association',
+    shortName: 'EFTA',
+    headquarters: 'Geneva, Switzerland',
+    hqCoords: {
+      city: 'Geneva',
+      label: 'EFTA HQ (Geneva, Switzerland)',
+      lat: 46.2044,
+      lng: 6.1432,
+    },
+    foundedYear: 1960,
+    mandateFocus: 'Non-EU European Free Trade Area',
+    summary:
+      'Four-nation European free trade association comprising Switzerland, Norway, Iceland, and Liechtenstein.',
+    memberIso3s: EFTA_MEMBER_ISO3S,
+    memberCurrencies: ['CHF', 'NOK', 'ISK'],
+    officialLinks: [
+      { label: 'EFTA Official Portal', url: 'https://www.efta.int/', kind: 'treaty' },
+    ],
+  },
 ];
 
-function blocMembers(id: string): string[] {
-  return REGIONAL_BLOCS.find((b) => b.id === id)?.memberIso3s ?? [];
-}
-
-export const MAP_OVERLAY_ZONES: MapOverlayZone[] = [
-  {
-    id: 'EU',
-    shortName: 'EU',
-    name: 'European Union (27)',
-    category: 'bloc',
-    currencyLabel: 'EUR & EU Currencies',
-    description: 'All 27 European Union member states across the single market.',
-    fillColor: '#3B82F6',
-    strokeColor: '#1E40AF',
-    swatchClass: 'bg-blue-500',
-    focusLat: 50,
-    focusLng: 13,
-    focusAltitude: 1.45,
-    zoom2D: 2.6,
-    memberIso3s: blocMembers('EU'),
-  },
-  {
-    id: 'ASEAN',
-    shortName: 'ASEAN',
-    name: 'ASEAN (10)',
-    category: 'bloc',
-    currencyLabel: 'IDR, SGD, MYR, THB, VND, PHP',
-    description: 'Ten Southeast Asian member nations in the ASEAN economic community.',
-    fillColor: '#14B8A6',
-    strokeColor: '#0F766E',
-    swatchClass: 'bg-teal-500',
-    focusLat: 10,
-    focusLng: 108,
-    focusAltitude: 1.55,
-    zoom2D: 2.5,
-    memberIso3s: blocMembers('ASEAN'),
-  },
-  {
-    id: 'BRICS',
-    shortName: 'BRICS+',
-    name: 'BRICS+ Grouping',
-    category: 'bloc',
-    currencyLabel: 'INR, CNY, BRL, RUB, ZAR, AED, EGP, IDR',
-    description: 'Expanded emerging-market grouping across Eurasia, Africa, and South America.',
-    fillColor: '#F59E0B',
-    strokeColor: '#92400E',
-    swatchClass: 'bg-amber-500',
-    focusLat: 18,
-    focusLng: 55,
-    focusAltitude: 2.25,
-    zoom2D: 1.15,
-    memberIso3s: blocMembers('BRICS'),
-  },
-  {
-    id: 'G7',
-    shortName: 'G7',
-    name: 'Group of Seven',
-    category: 'bloc',
-    currencyLabel: 'USD, EUR, GBP, JPY, CAD',
-    description: 'Seven major advanced industrial democracies.',
-    fillColor: '#6366F1',
-    strokeColor: '#3730A3',
-    swatchClass: 'bg-indigo-500',
-    focusLat: 45,
-    focusLng: -30,
-    focusAltitude: 2.2,
-    zoom2D: 1.25,
-    memberIso3s: blocMembers('G7'),
-  },
-  {
-    id: 'G20',
-    shortName: 'G20',
-    name: 'Group of Twenty',
-    category: 'bloc',
-    currencyLabel: '19 Sovereign Reserve & Emerging FX',
-    description: 'Sovereign members of the G20 representing ~85% of global output.',
-    fillColor: '#0EA5E9',
-    strokeColor: '#0369A1',
-    swatchClass: 'bg-sky-500',
-    focusLat: 20,
-    focusLng: 20,
-    focusAltitude: 2.35,
-    zoom2D: 1.0,
-    memberIso3s: blocMembers('G20'),
-  },
-  {
-    id: 'QUAD',
-    shortName: 'Quad',
-    name: 'The Quad (Indo-Pacific)',
-    category: 'bloc',
-    currencyLabel: 'INR, USD, JPY, AUD',
-    description: 'Indo-Pacific strategic dialogue linking India, United States, Japan, and Australia.',
-    fillColor: '#A855F7',
-    strokeColor: '#6B21A8',
-    swatchClass: 'bg-purple-500',
-    focusLat: 12,
-    focusLng: 135,
-    focusAltitude: 2.25,
-    zoom2D: 1.15,
-    memberIso3s: blocMembers('QUAD'),
-  },
-  {
-    id: 'AU',
-    shortName: 'AU',
-    name: 'African Union (54)',
-    category: 'bloc',
-    currencyLabel: 'ZAR, NGN, EGP, KES, MAD, XOF',
-    description: 'African Union member states participating in AfCFTA continental integration.',
-    fillColor: '#22C55E',
-    strokeColor: '#166534',
-    swatchClass: 'bg-green-500',
-    focusLat: 3,
-    focusLng: 20,
-    focusAltitude: 1.85,
-    zoom2D: 1.9,
-    memberIso3s: blocMembers('AU'),
-  },
+export const CURRENCY_ZONE_RECORDS: CurrencyZoneRecord[] = [
   {
     id: 'EUROZONE',
     shortName: 'Eurozone',
     name: 'Eurozone Monetary Union (EUR)',
-    category: 'currency_zone',
+    headquarters: 'Frankfurt, Germany (ECB)',
+    hqCoords: {
+      city: 'Frankfurt',
+      label: 'ECB HQ (Frankfurt, Germany)',
+      lat: 50.1109,
+      lng: 8.6821,
+    },
+    foundedYear: 1999,
+    mandateFocus: 'Single Currency Monetary Union',
     currencyLabel: 'EUR (21 states)',
-    description: 'EU states sharing the Euro under European Central Bank monetary policy (including Bulgaria from 2026).',
+    keyCurrencies: ['EUR'],
+    description:
+      'European Union member states sharing the Euro under European Central Bank monetary policy (including Bulgaria from 2026).',
     fillColor: '#2563EB',
     strokeColor: '#1E3A8A',
     swatchClass: 'bg-blue-600',
@@ -619,14 +832,28 @@ export const MAP_OVERLAY_ZONES: MapOverlayZone[] = [
     focusAltitude: 1.45,
     zoom2D: 2.65,
     memberIso3s: EUROZONE_ISO3S,
+    officialLinks: [
+      { label: 'European Central Bank', url: 'https://www.ecb.europa.eu/', kind: 'central_bank' },
+      { label: 'ECB Data Portal', url: 'https://data.ecb.europa.eu/', kind: 'data_portal' },
+    ],
   },
   {
     id: 'CFA',
     shortName: 'CFA Franc',
     name: 'CFA Franc Zones (XOF / XAF)',
-    category: 'currency_zone',
+    headquarters: 'Dakar (BCEAO) & Yaounde (BEAC)',
+    hqCoords: {
+      city: 'Dakar',
+      label: 'BCEAO HQ (Dakar, Senegal)',
+      lat: 14.7167,
+      lng: -17.4677,
+    },
+    foundedYear: 1945,
+    mandateFocus: 'EUR-Pegged African Currency Unions',
     currencyLabel: 'XOF & XAF (14 states)',
-    description: 'West African (BCEAO XOF) & Central African (BEAC XAF) monetary unions pegged to EUR.',
+    keyCurrencies: ['XOF', 'XAF'],
+    description:
+      'West African (BCEAO XOF) & Central African (BEAC XAF) monetary unions operating fixed EUR convertibility.',
     fillColor: '#0D9488',
     strokeColor: '#115E59',
     swatchClass: 'bg-teal-600',
@@ -635,14 +862,28 @@ export const MAP_OVERLAY_ZONES: MapOverlayZone[] = [
     focusAltitude: 1.65,
     zoom2D: 2.35,
     memberIso3s: CFA_FRANC_ISO3S,
+    officialLinks: [
+      { label: 'BCEAO (West Africa)', url: 'https://www.bceao.int/', kind: 'central_bank' },
+      { label: 'BEAC (Central Africa)', url: 'https://www.beac.int/', kind: 'central_bank' },
+    ],
   },
   {
     id: 'GCC',
     shortName: 'GCC Peg',
     name: 'GCC Monetary & USD-Peg Zone',
-    category: 'currency_zone',
+    headquarters: 'Riyadh, Saudi Arabia',
+    hqCoords: {
+      city: 'Riyadh',
+      label: 'GCC Secretariat (Riyadh)',
+      lat: 24.7136,
+      lng: 46.6753,
+    },
+    foundedYear: 1981,
+    mandateFocus: 'Gulf USD-Anchored FX Regimes',
     currencyLabel: 'SAR, AED, QAR, OMR, BHD, KWD',
-    description: 'Gulf Cooperation Council states operating USD-anchored (and basket-anchored KWD) exchange regimes.',
+    keyCurrencies: ['SAR', 'AED', 'QAR', 'OMR', 'BHD', 'KWD'],
+    description:
+      'Gulf Cooperation Council states operating USD-pegged (and basket-anchored KWD) exchange rate regimes.',
     fillColor: '#D97706',
     strokeColor: '#78350F',
     swatchClass: 'bg-amber-600',
@@ -651,7 +892,247 @@ export const MAP_OVERLAY_ZONES: MapOverlayZone[] = [
     focusAltitude: 1.45,
     zoom2D: 2.9,
     memberIso3s: GCC_ISO3S,
+    officialLinks: [
+      { label: 'GCC Secretariat', url: 'https://www.gcc-sg.org/en-us/', kind: 'government' },
+      { label: 'Saudi Central Bank', url: 'https://www.sama.gov.sa/en-us/', kind: 'central_bank' },
+    ],
   },
+  {
+    id: 'USD_ZONE',
+    shortName: 'USD Zone',
+    name: 'US Dollarized Sovereign Zone',
+    headquarters: 'Washington, D.C. (Federal Reserve)',
+    hqCoords: {
+      city: 'Washington, D.C.',
+      label: 'Federal Reserve HQ (Washington, D.C.)',
+      lat: 38.8951,
+      lng: -77.0364,
+    },
+    foundedYear: 1792,
+    mandateFocus: 'Official Sovereign Dollarization',
+    currencyLabel: 'USD (8 sovereign states)',
+    keyCurrencies: ['USD'],
+    description:
+      'Sovereign nations using the United States Dollar (USD) as their sole or official legal tender.',
+    fillColor: '#0F766E',
+    strokeColor: '#134E4A',
+    swatchClass: 'bg-teal-700',
+    focusLat: 24,
+    focusLng: -84,
+    focusAltitude: 2.05,
+    zoom2D: 1.55,
+    memberIso3s: USD_ZONE_ISO3S,
+    officialLinks: [
+      { label: 'Federal Reserve System', url: 'https://www.federalreserve.gov/', kind: 'central_bank' },
+    ],
+  },
+  {
+    id: 'ECCU',
+    shortName: 'ECCU (XCD)',
+    name: 'Eastern Caribbean Currency Union',
+    headquarters: 'Basseterre, Saint Kitts & Nevis',
+    hqCoords: {
+      city: 'Basseterre',
+      label: 'ECCB HQ (Basseterre)',
+      lat: 17.3026,
+      lng: -62.7177,
+    },
+    foundedYear: 1983,
+    mandateFocus: 'USD-Pegged Caribbean Monetary Union',
+    currencyLabel: 'XCD (2.70 per USD)',
+    keyCurrencies: ['XCD'],
+    description:
+      'Six sovereign Caribbean nations sharing the Eastern Caribbean Dollar (XCD) issued by the ECCB.',
+    fillColor: '#0891B2',
+    strokeColor: '#164E63',
+    swatchClass: 'bg-cyan-600',
+    focusLat: 15,
+    focusLng: -61,
+    focusAltitude: 1.25,
+    zoom2D: 3.4,
+    memberIso3s: ECCU_ISO3S,
+    officialLinks: [
+      { label: 'Eastern Caribbean Central Bank', url: 'https://www.eccb-centralbank.org/', kind: 'central_bank' },
+    ],
+  },
+  {
+    id: 'CMA_ZAR',
+    shortName: 'CMA (ZAR)',
+    name: 'Common Monetary Area (ZAR Peg)',
+    headquarters: 'Pretoria, South Africa (SARB)',
+    hqCoords: {
+      city: 'Pretoria',
+      label: 'SARB HQ (Pretoria, South Africa)',
+      lat: -25.7479,
+      lng: 28.2293,
+    },
+    foundedYear: 1986,
+    mandateFocus: 'Southern African Rand Parity Union',
+    currencyLabel: 'ZAR, NAD, LSL, SZL (1:1 parity)',
+    keyCurrencies: ['ZAR', 'NAD', 'LSL', 'SZL'],
+    description:
+      'Southern African monetary area linking South Africa, Namibia, Lesotho, and Eswatini at 1:1 parity with the Rand.',
+    fillColor: '#7C3AED',
+    strokeColor: '#4C1D95',
+    swatchClass: 'bg-violet-600',
+    focusLat: -25,
+    focusLng: 24,
+    focusAltitude: 1.45,
+    zoom2D: 2.8,
+    memberIso3s: CMA_ZAR_ISO3S,
+    officialLinks: [
+      { label: 'South African Reserve Bank', url: 'https://www.resbank.co.za/', kind: 'central_bank' },
+    ],
+  },
+  {
+    id: 'CHF_UNION',
+    shortName: 'CHF Union',
+    name: 'Swiss Franc Monetary Area',
+    headquarters: 'Zurich, Switzerland (SNB)',
+    hqCoords: {
+      city: 'Zurich',
+      label: 'SNB HQ (Zurich, Switzerland)',
+      lat: 47.3769,
+      lng: 8.5417,
+    },
+    foundedYear: 1924,
+    mandateFocus: 'Alpine Safe-Haven Currency Union',
+    currencyLabel: 'CHF (Switzerland & Liechtenstein)',
+    keyCurrencies: ['CHF'],
+    description:
+      'Customs and monetary union sharing the Swiss Franc (CHF) under Swiss National Bank stewardship.',
+    fillColor: '#E11D48',
+    strokeColor: '#881337',
+    swatchClass: 'bg-rose-600',
+    focusLat: 47,
+    focusLng: 8.5,
+    focusAltitude: 1.25,
+    zoom2D: 4.2,
+    memberIso3s: CHF_UNION_ISO3S,
+    officialLinks: [
+      { label: 'Swiss National Bank', url: 'https://www.snb.ch/en/', kind: 'central_bank' },
+    ],
+  },
+  {
+    id: 'INR_PEG',
+    shortName: 'INR Area',
+    name: 'INR Pegged & Cross-Border Area',
+    headquarters: 'Mumbai, India (RBI)',
+    hqCoords: {
+      city: 'Mumbai',
+      label: 'RBI HQ (Mumbai, India)',
+      lat: 18.9322,
+      lng: 72.8325,
+    },
+    foundedYear: 1935,
+    mandateFocus: 'South Asian Fixed INR Pegs & UPI',
+    currencyLabel: 'INR, BTN (1:1), NPR (1.60)',
+    keyCurrencies: ['INR', 'BTN', 'NPR'],
+    description:
+      'Indian Rupee currency anchor supporting fixed sovereign pegs for Bhutan (BTN) and Nepal (NPR) plus UPI settlement.',
+    fillColor: '#EA580C',
+    strokeColor: '#9A3412',
+    swatchClass: 'bg-orange-600',
+    focusLat: 23,
+    focusLng: 80,
+    focusAltitude: 1.55,
+    zoom2D: 2.6,
+    memberIso3s: INR_PEG_ISO3S,
+    officialLinks: [
+      { label: 'Reserve Bank of India', url: 'https://www.rbi.org.in/', kind: 'central_bank' },
+    ],
+  },
+];
+
+const BLOC_STYLE_META: Record<
+  string,
+  {
+    fillColor: string;
+    strokeColor: string;
+    swatchClass: string;
+    focusLat: number;
+    focusLng: number;
+    focusAltitude: number;
+    zoom2D: number;
+    currencyLabel: string;
+  }
+> = {
+  EU: { fillColor: '#3B82F6', strokeColor: '#1E40AF', swatchClass: 'bg-blue-500', focusLat: 50, focusLng: 13, focusAltitude: 1.45, zoom2D: 2.6, currencyLabel: 'EUR & EU Currencies' },
+  ASEAN: { fillColor: '#14B8A6', strokeColor: '#0F766E', swatchClass: 'bg-teal-500', focusLat: 10, focusLng: 108, focusAltitude: 1.55, zoom2D: 2.5, currencyLabel: 'IDR, SGD, MYR, THB, VND, PHP' },
+  BRICS: { fillColor: '#F59E0B', strokeColor: '#92400E', swatchClass: 'bg-amber-500', focusLat: 18, focusLng: 55, focusAltitude: 2.25, zoom2D: 1.15, currencyLabel: 'INR, CNY, BRL, RUB, ZAR, AED, EGP, IDR' },
+  G7: { fillColor: '#6366F1', strokeColor: '#3730A3', swatchClass: 'bg-indigo-500', focusLat: 45, focusLng: -30, focusAltitude: 2.2, zoom2D: 1.25, currencyLabel: 'USD, EUR, GBP, JPY, CAD' },
+  G20: { fillColor: '#0EA5E9', strokeColor: '#0369A1', swatchClass: 'bg-sky-500', focusLat: 20, focusLng: 20, focusAltitude: 2.35, zoom2D: 1.0, currencyLabel: '19 Sovereign Reserve & Emerging FX' },
+  QUAD: { fillColor: '#A855F7', strokeColor: '#6B21A8', swatchClass: 'bg-purple-500', focusLat: 12, focusLng: 135, focusAltitude: 2.25, zoom2D: 1.15, currencyLabel: 'INR, USD, JPY, AUD' },
+  AU: { fillColor: '#22C55E', strokeColor: '#166534', swatchClass: 'bg-green-500', focusLat: 3, focusLng: 20, focusAltitude: 1.85, zoom2D: 1.9, currencyLabel: 'ZAR, NGN, EGP, KES, MAD, XOF' },
+  OECD: { fillColor: '#0284C7', strokeColor: '#075985', swatchClass: 'bg-sky-600', focusLat: 40, focusLng: -20, focusAltitude: 2.25, zoom2D: 1.1, currencyLabel: 'USD, EUR, JPY, GBP, CHF, KRW' },
+  NATO: { fillColor: '#1D4ED8', strokeColor: '#1E3A8A', swatchClass: 'bg-blue-700', focusLat: 50, focusLng: -25, focusAltitude: 2.05, zoom2D: 1.35, currencyLabel: 'USD, EUR, GBP, CAD, TRY, PLN' },
+  OPEC: { fillColor: '#CA8A04', strokeColor: '#713F12', swatchClass: 'bg-yellow-600', focusLat: 16, focusLng: 20, focusAltitude: 2.05, zoom2D: 1.45, currencyLabel: 'SAR, AED, KWD, NGN, DZD' },
+  MERCOSUR: { fillColor: '#16A34A', strokeColor: '#14532D', swatchClass: 'bg-green-600', focusLat: -22, focusLng: -58, focusAltitude: 1.65, zoom2D: 2.1, currencyLabel: 'BRL, ARS, UYU, PYG, BOB' },
+  USMCA: { fillColor: '#0F766E', strokeColor: '#115E59', swatchClass: 'bg-teal-700', focusLat: 42, focusLng: -100, focusAltitude: 1.85, zoom2D: 1.75, currencyLabel: 'USD, CAD, MXN' },
+  SCO: { fillColor: '#DC2626', strokeColor: '#7F1D1D', swatchClass: 'bg-red-600', focusLat: 40, focusLng: 78, focusAltitude: 2.05, zoom2D: 1.4, currencyLabel: 'CNY, RUB, INR, PKR, KZT' },
+  RCEP: { fillColor: '#0D9488', strokeColor: '#134E4A', swatchClass: 'bg-teal-600', focusLat: 12, focusLng: 118, focusAltitude: 1.95, zoom2D: 1.55, currencyLabel: 'CNY, JPY, KRW, AUD, SGD, IDR' },
+  SAARC: { fillColor: '#EA580C', strokeColor: '#9A3412', swatchClass: 'bg-orange-600', focusLat: 23, focusLng: 79, focusAltitude: 1.5, zoom2D: 2.5, currencyLabel: 'INR, PKR, BDT, LKR, NPR' },
+  ECOWAS: { fillColor: '#059669', strokeColor: '#064E3B', swatchClass: 'bg-emerald-600', focusLat: 11, focusLng: -4, focusAltitude: 1.45, zoom2D: 2.8, currencyLabel: 'NGN, GHS, XOF, GMD' },
+  EFTA: { fillColor: '#4F46E5', strokeColor: '#312E81', swatchClass: 'bg-indigo-600', focusLat: 56, focusLng: 8, focusAltitude: 1.45, zoom2D: 2.6, currencyLabel: 'CHF, NOK, ISK' },
+};
+
+export const MAP_OVERLAY_ZONES: MapOverlayZone[] = [
+  ...REGIONAL_BLOCS.map((b): MapOverlayZone => {
+    const meta = BLOC_STYLE_META[b.id] ?? {
+      fillColor: '#0F4C5C',
+      strokeColor: '#082F3A',
+      swatchClass: 'bg-primary',
+      focusLat: 20,
+      focusLng: 20,
+      focusAltitude: 2.1,
+      zoom2D: 1.25,
+      currencyLabel: b.memberCurrencies.join(', '),
+    };
+    return {
+      id: b.id,
+      shortName: b.shortName,
+      name: `${b.name}`,
+      category: 'bloc',
+      headquarters: b.headquarters,
+      hqCoords: b.hqCoords,
+      foundedYear: b.foundedYear,
+      mandateFocus: b.mandateFocus,
+      currencyLabel: meta.currencyLabel,
+      keyCurrencies: b.memberCurrencies,
+      officialUrl: b.officialLinks[0]?.url ?? null,
+      description: b.summary,
+      fillColor: meta.fillColor,
+      strokeColor: meta.strokeColor,
+      swatchClass: meta.swatchClass,
+      focusLat: meta.focusLat,
+      focusLng: meta.focusLng,
+      focusAltitude: meta.focusAltitude,
+      zoom2D: meta.zoom2D,
+      memberIso3s: b.memberIso3s,
+    };
+  }),
+  ...CURRENCY_ZONE_RECORDS.map((cz): MapOverlayZone => ({
+    id: cz.id,
+    shortName: cz.shortName,
+    name: cz.name,
+    category: 'currency_zone',
+    headquarters: cz.headquarters,
+    hqCoords: cz.hqCoords,
+    foundedYear: cz.foundedYear,
+    mandateFocus: cz.mandateFocus,
+    currencyLabel: cz.currencyLabel,
+    keyCurrencies: cz.keyCurrencies,
+    officialUrl: cz.officialLinks[0]?.url ?? null,
+    description: cz.description,
+    fillColor: cz.fillColor,
+    strokeColor: cz.strokeColor,
+    swatchClass: cz.swatchClass,
+    focusLat: cz.focusLat,
+    focusLng: cz.focusLng,
+    focusAltitude: cz.focusAltitude,
+    zoom2D: cz.zoom2D,
+    memberIso3s: cz.memberIso3s,
+  })),
 ];
 
 export function getMapOverlayZone(id: string | null | undefined): MapOverlayZone | undefined {

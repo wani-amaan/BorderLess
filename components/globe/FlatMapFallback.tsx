@@ -2,9 +2,11 @@
 
 import { useMemo, useRef, useState } from 'react';
 import type { CountryMetaItem, GeoFeature } from '@/lib/data/geoCurrency';
+import type { HqCoords } from '@/lib/data/officialSources';
 
 interface FlatMapFallbackProps {
   features: GeoFeature[];
+  countriesMeta?: CountryMetaItem[];
   fromIso3: string | null;
   toIso3: string | null;
   selectedIso3: string | null;
@@ -13,6 +15,7 @@ interface FlatMapFallbackProps {
   zoneMemberIso3s?: string[];
   zoneFillColor?: string | null;
   zoneStrokeColor?: string | null;
+  zoneHq?: HqCoords | null;
   zoom: number;
   center: { x: number; y: number };
   onCenterChange: (next: { x: number; y: number }) => void;
@@ -50,6 +53,43 @@ function featureToPath(feature: GeoFeature): string {
   return polys.map((poly) => ringsToPath(poly)).join(' ');
 }
 
+function getFeatureCenterLatLng(feature: GeoFeature): { lat: number; lng: number } | null {
+  const props = feature.properties as GeoFeature['properties'] & {
+    LABEL_X?: number | null;
+    LABEL_Y?: number | null;
+  };
+  if (
+    typeof props.LABEL_Y === 'number' &&
+    Number.isFinite(props.LABEL_Y) &&
+    typeof props.LABEL_X === 'number' &&
+    Number.isFinite(props.LABEL_X)
+  ) {
+    return { lat: props.LABEL_Y, lng: props.LABEL_X };
+  }
+
+  let ring: number[][] | undefined;
+  if (feature.geometry.type === 'Polygon') {
+    ring = (feature.geometry.coordinates as number[][][])[0];
+  } else {
+    const polys = feature.geometry.coordinates as number[][][][];
+    ring = polys[0]?.[0];
+  }
+  if (!ring || ring.length === 0) return null;
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [lng, lat] of ring) {
+    if (lng < minX) minX = lng;
+    if (lng > maxX) maxX = lng;
+    if (lat < minY) minY = lat;
+    if (lat > maxY) maxY = lat;
+  }
+  if (!Number.isFinite(minX)) return null;
+  return { lat: (minY + maxY) / 2, lng: (minX + maxX) / 2 };
+}
+
 function zPriority(iso3: string): number {
   if (iso3 === 'IND') return 1;
   if (iso3 === 'NPL' || iso3 === 'BTN' || iso3 === 'BGD') return 2;
@@ -58,6 +98,7 @@ function zPriority(iso3: string): number {
 
 export function FlatMapFallback({
   features,
+  countriesMeta = [],
   fromIso3,
   toIso3,
   selectedIso3,
@@ -66,6 +107,7 @@ export function FlatMapFallback({
   zoneMemberIso3s = [],
   zoneFillColor = null,
   zoneStrokeColor = null,
+  zoneHq = null,
   zoom,
   center,
   onCenterChange,
@@ -108,6 +150,88 @@ export function FlatMapFallback({
       }))
       .sort((a, b) => zPriority(a.iso3) - zPriority(b.iso3));
   }, [features]);
+
+  const invScale = 1 / Math.pow(Math.max(1, zoom), 0.72);
+
+  const zoneLabels = useMemo(() => {
+    if (zoneMemberIso3s.length === 0) return [];
+
+    const metaMap = new Map<string, CountryMetaItem>();
+    for (const c of countriesMeta) {
+      metaMap.set(c.iso3, c);
+    }
+    const featureMap = new Map<string, GeoFeature>();
+    for (const f of features) {
+      featureMap.set(f.properties.ISO_A3, f);
+    }
+
+    const raw: Array<{
+      iso3: string;
+      name: string;
+      x: number;
+      y: number;
+      dotX: number;
+      dotY: number;
+    }> = [];
+
+    for (const iso3 of zoneMemberIso3s) {
+      const meta = metaMap.get(iso3);
+      const feat = featureMap.get(iso3);
+      const featCenter = feat ? getFeatureCenterLatLng(feat) : null;
+      const lat = featCenter?.lat ?? meta?.lat;
+      const lng = featCenter?.lng ?? meta?.lng;
+      const name = meta?.name ?? feat?.properties.NAME ?? iso3;
+      if (typeof lat !== 'number' || typeof lng !== 'number') continue;
+
+      const [px, py] = projectPoint(lng, lat);
+      raw.push({
+        iso3,
+        name,
+        x: Math.max(24, Math.min(FLAT_MAP_W - 24, px)),
+        y: Math.max(12, Math.min(FLAT_MAP_H - 10, py)),
+        dotX: px,
+        dotY: py,
+      });
+    }
+
+    raw.sort((a, b) => a.y - b.y || a.x - b.x);
+
+    const minYGap = 7.4 * invScale;
+    const minXGap = 24 * invScale;
+    const placed: typeof raw = [];
+
+    for (const item of raw) {
+      let yCandidate = item.y - 3.2 * invScale;
+      let tries = 0;
+      while (tries < 6) {
+        const collision = placed.some(
+          (p) =>
+            Math.abs(p.x - item.x) < minXGap &&
+            Math.abs(p.y - yCandidate) < minYGap
+        );
+        if (!collision) break;
+        const step = Math.ceil((tries + 1) / 2) * minYGap;
+        yCandidate =
+          item.y - 3.2 * invScale + (tries % 2 === 0 ? step : -step);
+        yCandidate = Math.max(8, Math.min(FLAT_MAP_H - 6, yCandidate));
+        tries++;
+      }
+      placed.push({ ...item, y: yCandidate });
+    }
+
+    return placed;
+  }, [zoneMemberIso3s, countriesMeta, features, invScale]);
+
+  const hqPoint = useMemo(() => {
+    if (!zoneHq) return null;
+    const [x, y] = projectPoint(zoneHq.lng, zoneHq.lat);
+    return {
+      x,
+      y,
+      city: zoneHq.city,
+      label: `HQ: ${zoneHq.city}`,
+    };
+  }, [zoneHq]);
 
   const arcPath = useMemo(() => {
     if (!fromCountry || !toCountry || fromCountry.iso3 === toCountry.iso3) {
@@ -327,6 +451,97 @@ export function FlatMapFallback({
             />
             <circle cx={arcPath.x1} cy={arcPath.y1} r={3.5} fill="#0F4C5C" />
             <circle cx={arcPath.x2} cy={arcPath.y2} r={3.5} fill="#15803D" />
+          </g>
+        )}
+
+        {/* Member Country Names overlaid on highlighted bloc / currency zone */}
+        {zoneLabels.length > 0 && (
+          <g data-testid="map-zone-country-labels">
+            {zoneLabels.map((m) => {
+              const isSelected = m.iso3 === selectedIso3;
+              return (
+                <g
+                  key={`label-${m.iso3}`}
+                  data-testid={`map-zone-label-${m.iso3}`}
+                  className="cursor-pointer"
+                  onClick={() => {
+                    if (draggingRef.current.moved) return;
+                    onSelectIso3(m.iso3);
+                  }}
+                >
+                  <circle
+                    cx={m.dotX}
+                    cy={m.dotY}
+                    r={1.45 * invScale}
+                    fill={isSelected ? '#7C2D12' : '#0F172A'}
+                    stroke="#FFFFFF"
+                    strokeWidth={0.55 * invScale}
+                  />
+                  <text
+                    x={m.x}
+                    y={m.y}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fontSize={6.8 * invScale}
+                    fontWeight={isSelected ? 700 : 600}
+                    fill={isSelected ? '#7C2D12' : '#0F172A'}
+                    stroke="#FFFFFF"
+                    strokeWidth={2.3 * invScale}
+                    strokeLinejoin="round"
+                    paintOrder="stroke"
+                  >
+                    {m.name}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
+        )}
+
+        {/* Organization Headquarters Pin & Callout */}
+        {hqPoint && (
+          <g data-testid="map-hq-marker" pointerEvents="none">
+            <circle
+              cx={hqPoint.x}
+              cy={hqPoint.y}
+              r={7.5 * invScale}
+              fill="rgba(217, 119, 6, 0.22)"
+              stroke="#B45309"
+              strokeWidth={1.1 * invScale}
+            />
+            <polygon
+              points={`${hqPoint.x},${hqPoint.y - 3.8 * invScale} ${hqPoint.x + 3.8 * invScale},${hqPoint.y} ${hqPoint.x},${hqPoint.y + 3.8 * invScale} ${hqPoint.x - 3.8 * invScale},${hqPoint.y}`}
+              fill="#D97706"
+              stroke="#78350F"
+              strokeWidth={0.95 * invScale}
+            />
+            <circle
+              cx={hqPoint.x}
+              cy={hqPoint.y}
+              r={1.25 * invScale}
+              fill="#FFFFFF"
+            />
+            <rect
+              x={hqPoint.x - (hqPoint.label.length * 2.15 + 6) * invScale}
+              y={hqPoint.y - 16.5 * invScale}
+              width={(hqPoint.label.length * 4.3 + 12) * invScale}
+              height={10.5 * invScale}
+              rx={2.5 * invScale}
+              fill="#1E293B"
+              stroke="#F59E0B"
+              strokeWidth={0.7 * invScale}
+            />
+            <text
+              x={hqPoint.x}
+              y={hqPoint.y - 11.2 * invScale}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize={6.2 * invScale}
+              fontWeight={700}
+              fill="#FFFFFF"
+            >
+              {`\u2605 ${hqPoint.label}`}
+            </text>
           </g>
         )}
       </svg>

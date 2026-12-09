@@ -3,6 +3,7 @@ import { fetchCountryProfile } from '@/lib/adapters/countryMacro';
 import { fetchLiveSpotRates } from '@/lib/adapters/fxRates';
 import { fetchCountryGovernance } from '@/lib/adapters/wikidata';
 import {
+  CURRENCY_ZONE_RECORDS,
   GLOBAL_INSTITUTIONS,
   MAJOR_POWER_ISO3S,
   REGIONAL_BLOCS,
@@ -120,6 +121,9 @@ export async function GET() {
     name: bloc.name,
     short_name: bloc.shortName,
     headquarters: bloc.headquarters,
+    founded_year: bloc.foundedYear,
+    mandate_focus: bloc.mandateFocus,
+    hq_coords: bloc.hqCoords,
     summary: bloc.summary,
     primary_currency: bloc.primaryCurrency ?? null,
     primary_rate_per_usd: bloc.primaryCurrency
@@ -135,6 +139,25 @@ export async function GET() {
     official_links: bloc.officialLinks,
   }));
 
+  const currencyZones = CURRENCY_ZONE_RECORDS.map((cz) => ({
+    id: cz.id,
+    name: cz.name,
+    short_name: cz.shortName,
+    headquarters: cz.headquarters,
+    founded_year: cz.foundedYear,
+    mandate_focus: cz.mandateFocus,
+    hq_coords: cz.hqCoords,
+    currency_label: cz.currencyLabel,
+    description: cz.description,
+    swatch_class: cz.swatchClass,
+    member_iso3s: cz.memberIso3s,
+    member_currencies: cz.keyCurrencies.map((code) => ({
+      code,
+      rate_per_usd: code === 'USD' ? '1' : fxRates[code] ?? null,
+    })),
+    official_links: cz.officialLinks,
+  }));
+
   const globalInstitutions = GLOBAL_INSTITUTIONS.map((inst) => ({
     id: inst.id,
     name: inst.name,
@@ -148,6 +171,7 @@ export async function GET() {
   const payload = InstitutionsDashboardResponseSchema.parse({
     powers,
     blocs,
+    currency_zones: currencyZones,
     global_institutions: globalInstitutions,
     fx_source: fxSource,
     provenance: {
