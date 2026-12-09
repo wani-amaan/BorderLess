@@ -60,12 +60,13 @@ export function HistoryChart({ from, to }: HistoryChartProps) {
       rawRate: p.rate,
     })) ?? [];
 
+  const sameCurrency = from.toUpperCase() === to.toUpperCase();
   const changeNum = data?.stats ? Number(data.stats.change_pct) : 0;
 
   return (
     <div
       data-testid="fx-history-panel"
-      className="mt-4 rounded-xl border border-border/80 bg-[#f8f6f1] p-3 sm:p-3.5"
+      className="mt-4 min-w-0 overflow-hidden rounded-xl border border-border/80 bg-[#f8f6f1] p-3 sm:p-3.5"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
@@ -101,7 +102,11 @@ export function HistoryChart({ from, to }: HistoryChartProps) {
         </div>
       </div>
 
-      {isLoading ? (
+      {sameCurrency ? (
+        <div className="flex h-32 items-center justify-center rounded-lg border border-dashed border-border bg-white/80 px-4 text-center text-xs text-muted-foreground">
+          Select two different currencies to view historical trend.
+        </div>
+      ) : isLoading ? (
         <div className="space-y-2.5 py-2">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[0, 1, 2, 3].map((idx) => (

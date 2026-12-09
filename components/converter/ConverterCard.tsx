@@ -2,8 +2,7 @@
 
 import Decimal from 'decimal.js';
 import { ArrowLeftRight, Info, Star } from 'lucide-react';
-import type React from 'react';
-import { useMemo, useState } from 'react';
+import { type KeyboardEvent, useMemo, useState } from 'react';
 import { CurrencySelect } from '@/components/converter/CurrencySelect';
 import { HistoryChart } from '@/components/converter/HistoryChart';
 import { findPrimaryCountryForCurrency } from '@/lib/data/geoCurrency';
@@ -27,7 +26,7 @@ function clampNumericInput(raw: string): string {
   return raw.length > MAX_INPUT_CHARS ? raw.slice(0, MAX_INPUT_CHARS) : raw;
 }
 
-function preventExponentKeys(e: React.KeyboardEvent<HTMLInputElement>) {
+function preventExponentKeys(e: KeyboardEvent<HTMLInputElement>) {
   if (e.key === 'e' || e.key === 'E' || e.key === '+' || e.key === '-') {
     e.preventDefault();
   }

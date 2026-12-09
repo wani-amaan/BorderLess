@@ -173,6 +173,7 @@ export function GlobeWorkspace({
     const initialZone = getMapOverlayZone(highlightedZoneId ?? null);
     return Boolean(initialZone && initialZone.zoom2D > 1);
   });
+  const leaderSearchRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!zoneMenuOpen) return;
@@ -191,6 +192,27 @@ export function GlobeWorkspace({
       document.removeEventListener('keydown', onKey);
     };
   }, [zoneMenuOpen]);
+
+  useEffect(() => {
+    if (!leaderSearch.trim()) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (
+        leaderSearchRef.current &&
+        !leaderSearchRef.current.contains(e.target as Node)
+      ) {
+        setLeaderSearch('');
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLeaderSearch('');
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [leaderSearch]);
 
   const webglReady = useMemo(() => (isClient ? hasWebGL() : false), [isClient]);
   const isNarrowMobile = useIsNarrowViewport();
@@ -379,7 +401,7 @@ export function GlobeWorkspace({
                 </span>
               </div>
             ) : (
-              <div className="pointer-events-auto relative z-40 w-full sm:w-72 md:w-80">
+              <div ref={leaderSearchRef} className="pointer-events-auto relative z-40 w-full sm:w-72 md:w-80">
                 <div className="flex items-center gap-2 rounded-lg border border-border bg-white/96 px-3 py-1.5 text-xs shadow-xs focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
                   <Search className="h-3.5 w-3.5 shrink-0 text-primary" />
                   <input

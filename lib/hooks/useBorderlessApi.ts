@@ -59,6 +59,7 @@ export function useFxHistory(
 ) {
   return useQuery<FxHistoryResponse>({
     queryKey: ['fx', 'history', from.toUpperCase(), to.toUpperCase(), days],
+    enabled: Boolean(from && to && from.toUpperCase() !== to.toUpperCase()),
     queryFn: async () => {
       const res = await fetch(
         `/api/fx/history?from=${encodeURIComponent(from)}&to=${encodeURIComponent(

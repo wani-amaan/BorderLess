@@ -492,7 +492,7 @@ export function FlatMapFallback({
       </svg>
 
       {hovered && (
-        <div className="pointer-events-none absolute top-20 left-3 rounded-md border border-border bg-white/96 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-sm">
+        <div className="pointer-events-none absolute bottom-3 left-3 rounded-md border border-border bg-white/96 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-sm">
           {hovered.name}{' '}
           <span className="font-mono text-muted-foreground">({hovered.iso3})</span>
         </div>
