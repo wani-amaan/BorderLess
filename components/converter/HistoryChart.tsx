@@ -65,20 +65,20 @@ export function HistoryChart({ from, to }: HistoryChartProps) {
   return (
     <div
       data-testid="fx-history-panel"
-      className="mt-4 rounded-xl border border-border/80 bg-[#f8f6f1] p-3.5"
+      className="mt-4 rounded-xl border border-border/80 bg-[#f8f6f1] p-3 sm:p-3.5"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <h3 className="text-xs font-semibold tracking-wide text-foreground uppercase">
             Historical Trend ({from}/{to})
           </h3>
           {data?.provenance && (
-            <p className="font-mono text-[10px] text-muted-foreground">
+            <p className="font-mono text-[10px] text-muted-foreground break-words">
               {data.provenance.source}
               {data.provenance.observation_date
                 ? ` \u2022 ${data.provenance.observation_date}`
                 : ''}{' '}
-              &bull; {data.provenance.freshness_status}
+              {'\u2022'} {data.provenance.freshness_status}
             </p>
           )}
         </div>
@@ -89,7 +89,7 @@ export function HistoryChart({ from, to }: HistoryChartProps) {
               key={tf.days}
               type="button"
               onClick={() => setDays(tf.days)}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`min-h-[34px] rounded-md px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-0 ${
                 days === tf.days
                   ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground'
@@ -103,7 +103,7 @@ export function HistoryChart({ from, to }: HistoryChartProps) {
 
       {isLoading ? (
         <div className="space-y-2.5 py-2">
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[0, 1, 2, 3].map((idx) => (
               <div key={idx} className="h-11 animate-pulse rounded-lg bg-white/80" />
             ))}
@@ -173,7 +173,7 @@ export function HistoryChart({ from, to }: HistoryChartProps) {
             </div>
           )}
 
-          <div className="h-44 w-full rounded-lg border border-border/70 bg-white p-2">
+          <div className="h-40 w-full rounded-lg border border-border/70 bg-white p-2 sm:h-44">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={chartData}

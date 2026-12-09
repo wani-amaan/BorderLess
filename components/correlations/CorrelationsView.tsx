@@ -83,9 +83,9 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
 
   return (
     <div data-testid="correlations-view" className="space-y-5">
-      <div className="surface-elevated flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-5">
-        <div>
-          <h1 className="font-display text-2xl font-medium text-foreground">
+      <div className="surface-elevated flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-4 sm:p-5">
+        <div className="min-w-0">
+          <h1 className="font-display text-xl font-medium text-foreground sm:text-2xl">
             Currency Return Correlations
           </h1>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -110,7 +110,7 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
                 setBase(e.target.value);
                 setSelectedPeer(null);
               }}
-              className="h-9 rounded-lg border border-input bg-[#f8f6f1] px-3 font-mono text-sm font-medium text-foreground focus:border-primary focus:bg-white focus:outline-none"
+              className="h-10 rounded-lg border border-input bg-[#f8f6f1] px-3 font-mono text-sm font-medium text-foreground focus:border-primary focus:bg-white focus:outline-none sm:h-9"
             >
               {CORRELATION_ECB_CURRENCIES.map((code) => (
                 <option key={code} value={code}>
@@ -126,7 +126,7 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
                 key={tf.days}
                 type="button"
                 onClick={() => setDays(tf.days)}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`min-h-[36px] rounded-md px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-0 ${
                   days === tf.days
                     ? 'bg-primary text-primary-foreground'
                     : 'text-muted-foreground hover:text-foreground'
@@ -145,18 +145,18 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
           <div className="h-80 animate-pulse rounded-xl border border-border bg-card lg:col-span-7" />
         </div>
       ) : isError || !data ? (
-        <div className="flex h-64 items-center justify-center rounded-xl border border-amber-600/25 bg-amber-50 text-sm text-amber-800">
+        <div className="flex h-64 items-center justify-center rounded-xl border border-amber-600/25 bg-amber-50 p-4 text-center text-sm text-amber-800">
           Unable to load correlation analysis right now.
         </div>
       ) : !data.supported ? (
-        <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-foreground">
+        <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-foreground sm:p-8">
           {data.unavailable_reason ?? 'Correlation series unavailable for this currency.'}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Left: Relationship Network SVG */}
-          <div className="surface-elevated rounded-xl border border-border bg-card p-4 lg:col-span-5">
-            <div className="mb-2 flex items-center justify-between">
+          <div className="surface-elevated min-w-0 rounded-xl border border-border bg-card p-4 lg:col-span-5">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-lg font-medium text-foreground">
                 Relationship Network ({base})
               </h2>
@@ -168,7 +168,7 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
             <div className="rounded-lg border border-border/80 bg-[#f8f6f1] p-1">
               <svg
                 viewBox="0 0 480 400"
-                className="h-76 w-full"
+                className="h-auto max-h-76 w-full"
                 role="img"
                 aria-label={`Currency correlation network for ${base}`}
               >
@@ -254,7 +254,7 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
                 data-testid="corr-selected-detail"
                 className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-[#f6f4ee] px-3 py-2 text-xs"
               >
-                <div>
+                <div className="min-w-0">
                   <span className="font-mono font-semibold text-primary">
                     {base} / {activePair.currency}
                   </span>{' '}
@@ -271,7 +271,7 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
                 <button
                   type="button"
                   onClick={() => onOpenPairChart(base, activePair.currency)}
-                  className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-md bg-primary px-2.5 py-1 font-medium text-primary-foreground transition-colors hover:bg-primary/90 sm:min-h-0"
                 >
                   Open Pair Chart
                   <ArrowUpRight className="h-3.5 w-3.5" />
@@ -281,12 +281,12 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
           </div>
 
           {/* Right: Color-coded Correlation Grid */}
-          <div className="surface-elevated rounded-xl border border-border bg-card p-4 lg:col-span-7">
+          <div className="surface-elevated min-w-0 rounded-xl border border-border bg-card p-4 lg:col-span-7">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-lg font-medium text-foreground">
                 Correlation Matrix (Daily Returns)
               </h2>
-              <span className="font-mono text-[10px] text-muted-foreground">
+              <span className="font-mono text-[10px] text-muted-foreground break-words">
                 {data.provenance.source} {'\u2022'} {data.provenance.observation_date ?? 'N/A'} {'\u2022'}{' '}
                 {data.provenance.freshness_status}
               </span>
@@ -295,11 +295,13 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
             <div className="overflow-x-auto">
               <table
                 data-testid="correlation-matrix-table"
-                className="w-full border-separate border-spacing-1 text-center font-mono text-[11px] tabular-nums"
+                className="w-full min-w-[460px] border-separate border-spacing-1 text-center font-mono text-[11px] tabular-nums"
               >
                 <thead>
                   <tr>
-                    <th className="p-1.5 text-left text-muted-foreground">CCY</th>
+                    <th className="sticky left-0 z-10 bg-card p-1.5 text-left text-muted-foreground">
+                      CCY
+                    </th>
                     {matrixCurrencies.map((col) => (
                       <th key={`h-${col}`} className="p-1.5 text-foreground">
                         {col}
@@ -310,7 +312,9 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
                 <tbody>
                   {matrixCurrencies.map((row) => (
                     <tr key={`r-${row}`}>
-                      <th className="p-1.5 text-left text-foreground">{row}</th>
+                      <th className="sticky left-0 z-10 bg-card p-1.5 text-left text-foreground">
+                        {row}
+                      </th>
                       {matrixCurrencies.map((col) => {
                         const val = cellLookup.get(`${row}|${col}`) ?? null;
                         const isDiag = row === col;
@@ -324,7 +328,7 @@ export function CorrelationsView({ onOpenPairChart }: CorrelationsViewProps) {
                                 else if (col === base && row !== base) setSelectedPeer(row);
                                 else if (!isDiag) onOpenPairChart(row, col);
                               }}
-                              className={`w-full rounded px-1.5 py-2 transition-opacity ${cellBg(
+                              className={`min-h-[34px] w-full rounded px-1.5 py-2 transition-opacity sm:min-h-0 ${cellBg(
                                 val,
                                 isDiag
                               )} ${isDiag ? 'cursor-default' : 'hover:opacity-80'}`}

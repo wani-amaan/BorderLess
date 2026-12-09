@@ -45,10 +45,10 @@ export default function HomePage() {
   const showGlobeWorkspace = activeTab === 'converter' || activeTab === 'leaders';
 
   return (
-    <div className="flex min-h-screen flex-col text-foreground">
+    <div className="flex min-h-[100dvh] flex-col text-foreground">
       <TopNav activeTab={activeTab} onTabChange={setActiveTab} />
 
-      <main className="mx-auto w-full max-w-[1380px] flex-1 px-4 py-5 sm:px-6 lg:py-6">
+      <main className="mx-auto w-full max-w-[1380px] flex-1 px-3 py-4 sm:px-6 sm:py-5 lg:py-6">
         {showGlobeWorkspace ? (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
             <div className={activeTab === 'leaders' ? 'lg:col-span-12' : 'lg:col-span-7'}>

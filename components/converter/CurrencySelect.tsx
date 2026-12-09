@@ -59,7 +59,7 @@ export function CurrencySelect({
   const currentName = currencies[value] ?? value;
 
   return (
-    <div ref={wrapperRef} className="relative">
+    <div ref={wrapperRef} className="relative min-w-0">
       <span className="mb-1.5 block text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
         {label}
       </span>
@@ -70,7 +70,7 @@ export function CurrencySelect({
           setQuery('');
           setOpen((prev) => !prev);
         }}
-        className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-input bg-[#f8f6f1] px-3 text-left transition-colors hover:border-primary/45 hover:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
+        className="flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-input bg-[#f8f6f1] px-3 text-left transition-colors hover:border-primary/45 hover:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:h-10"
       >
         <div className="min-w-0 truncate">
           <span className="font-mono text-sm font-semibold text-foreground">
@@ -88,9 +88,9 @@ export function CurrencySelect({
       </button>
 
       {open && (
-        <div className="absolute right-0 left-0 z-40 mt-1.5 overflow-hidden rounded-xl border border-border bg-white shadow-xl">
+        <div className="absolute right-0 left-0 z-40 mt-1.5 max-w-full overflow-hidden rounded-xl border border-border bg-white shadow-xl">
           <div className="flex items-center gap-2 border-b border-border bg-[#faf9f6] px-3 py-2">
-            <Search className="h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <input
               type="text"
               autoFocus
@@ -98,10 +98,13 @@ export function CurrencySelect({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search code or currency..."
               aria-label={`Search ${label} currency`}
-              className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+              className="min-h-[32px] w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
             />
           </div>
-          <ul className="max-h-56 overflow-y-auto p-1" role="listbox">
+          <ul
+            className="max-h-[min(14rem,42dvh)] overflow-y-auto overscroll-contain p-1"
+            role="listbox"
+          >
             {options.length === 0 ? (
               <li className="px-3 py-3 text-center text-xs text-muted-foreground">
                 No matching currencies
@@ -119,13 +122,13 @@ export function CurrencySelect({
                         onChange(code);
                         setOpen(false);
                       }}
-                      className={`flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs transition-colors ${
+                      className={`flex min-h-[40px] w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs transition-colors sm:min-h-0 ${
                         selected
                           ? 'bg-accent font-medium text-primary'
                           : 'text-foreground hover:bg-[#f6f4ee]'
                       }`}
                     >
-                      <span className="flex items-center gap-1.5 font-mono font-semibold">
+                      <span className="flex shrink-0 items-center gap-1.5 font-mono font-semibold">
                         {selected && <Check className="h-3 w-3 text-primary" />}
                         {code}
                       </span>

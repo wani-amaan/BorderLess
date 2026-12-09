@@ -75,14 +75,14 @@ export function ConverterCard({
   return (
     <section
       aria-label="Currency converter"
-      className="surface-elevated flex flex-col rounded-xl border border-border bg-card p-5"
+      className="surface-elevated flex min-w-0 flex-col rounded-xl border border-border bg-card p-4 sm:p-5"
     >
       <div className="mb-4 flex items-start justify-between gap-2 border-b border-border/80 pb-3.5">
-        <div>
+        <div className="min-w-0 flex-1">
           <h2 className="font-display text-xl font-medium text-foreground">
             Currency Converter
           </h2>
-          <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+          <p className="mt-0.5 font-mono text-[11px] text-muted-foreground break-words">
             {ratesData?.provenance
               ? `${ratesData.provenance.source} \u2022 ${
                   ratesData.provenance.observation_date ?? 'N/A'
@@ -95,7 +95,7 @@ export function ConverterCard({
           type="button"
           onClick={() => toggleFavorite(from, to)}
           aria-label="Toggle favorite currency pair"
-          className={`rounded-lg border p-2 transition-colors ${
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors sm:h-9 sm:w-9 ${
             favActive
               ? 'border-amber-500/40 bg-amber-50 text-[#B45309]'
               : 'border-border bg-[#f8f6f1] text-muted-foreground hover:bg-[#efece4] hover:text-foreground'
@@ -146,7 +146,7 @@ export function ConverterCard({
             recordPair(to, from);
           }}
           aria-label="Swap currencies"
-          className="flex h-10 w-full items-center justify-center rounded-lg border border-border bg-[#f8f6f1] text-primary transition-colors hover:border-primary/45 hover:bg-accent sm:w-10"
+          className="flex h-11 w-full items-center justify-center rounded-lg border border-border bg-[#f8f6f1] text-primary transition-colors hover:border-primary/45 hover:bg-accent sm:h-10 sm:w-10"
         >
           <ArrowLeftRight className="h-4 w-4" />
         </button>
@@ -166,7 +166,7 @@ export function ConverterCard({
       {/* Result Readout */}
       <div
         data-testid="fx-converted-output"
-        className="mt-4 rounded-xl border border-primary/20 bg-[#f6f4ee] p-4"
+        className="mt-4 rounded-xl border border-primary/20 bg-[#f6f4ee] p-3.5 sm:p-4"
       >
         {isLoading ? (
           <div className="space-y-2 py-1">
@@ -179,12 +179,14 @@ export function ConverterCard({
           </div>
         ) : converted !== null && spotRate !== null ? (
           <>
-            <div className="text-xs font-medium text-muted-foreground">
+            <div className="text-xs font-medium text-muted-foreground break-words">
               {amountInput || '0'} {from} =
             </div>
-            <div className="mt-1 font-mono text-2xl font-bold tracking-tight text-primary tabular-nums sm:text-3xl">
+            <div className="mt-1 font-mono text-2xl font-bold tracking-tight text-primary tabular-nums break-all sm:text-3xl sm:break-normal">
               {converted}{' '}
-              <span className="text-lg font-semibold text-[#15803D]">{to}</span>
+              <span className="text-base font-semibold text-[#15803D] sm:text-lg">
+                {to}
+              </span>
             </div>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2 text-[11px] text-muted-foreground">
               <span className="font-mono tabular-nums">
@@ -210,20 +212,20 @@ export function ConverterCard({
           <button
             type="button"
             onClick={() => onOpenCountryInfo(fromCountry.iso3)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-[#f8f6f1] px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-white hover:text-primary"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-[#f8f6f1] px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-white hover:text-primary sm:min-h-0"
           >
-            <Info className="h-3.5 w-3.5 text-primary" />
-            Info: {fromCountry.name}
+            <Info className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span>Info: {fromCountry.name}</span>
           </button>
         )}
         {toCountry && toCountry.iso3 !== fromCountry?.iso3 && (
           <button
             type="button"
             onClick={() => onOpenCountryInfo(toCountry.iso3)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-[#f8f6f1] px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-[#15803D]/40 hover:bg-white hover:text-[#15803D]"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-[#f8f6f1] px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-[#15803D]/40 hover:bg-white hover:text-[#15803D] sm:min-h-0"
           >
-            <Info className="h-3.5 w-3.5 text-[#15803D]" />
-            Info: {toCountry.name}
+            <Info className="h-3.5 w-3.5 shrink-0 text-[#15803D]" />
+            <span>Info: {toCountry.name}</span>
           </button>
         )}
       </div>
@@ -248,7 +250,7 @@ export function ConverterCard({
                 key={`${pair.from}-${pair.to}`}
                 type="button"
                 onClick={() => handleSelectPair(pair.from, pair.to)}
-                className={`rounded-md border px-2 py-0.5 font-mono text-[11px] transition-colors ${
+                className={`min-h-[32px] rounded-md border px-2 py-0.5 font-mono text-[11px] transition-colors sm:min-h-0 ${
                   active
                     ? 'border-primary/40 bg-accent font-medium text-primary'
                     : 'border-border bg-white text-muted-foreground hover:bg-[#f6f4ee] hover:text-foreground'

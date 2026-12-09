@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { IBM_Plex_Mono, Newsreader, Plus_Jakarta_Sans } from 'next/font/google';
 import { QueryProvider } from '@/components/providers/QueryProvider';
 import { cn } from '@/lib/utils';
@@ -28,6 +28,12 @@ export const metadata: Metadata = {
     'Convert 160+ world currencies on an interactive 3D Earth with live macro indicators, central banks, and currency correlations.',
 };
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -43,7 +49,7 @@ export default function RootLayout({
         fontMono.variable
       )}
     >
-      <body className="min-h-screen bg-background text-foreground selection:bg-primary/15 selection:text-primary">
+      <body className="min-h-[100dvh] overflow-x-clip bg-background text-foreground selection:bg-primary/15 selection:text-primary">
         <QueryProvider>{children}</QueryProvider>
       </body>
     </html>

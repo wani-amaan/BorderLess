@@ -107,7 +107,7 @@ export function PowersBlocsView({
 
   return (
     <div data-testid="powers-blocs-view" className="space-y-5">
-      <div className="rounded-xl border border-border bg-white p-5 shadow-xs">
+      <div className="rounded-xl border border-border bg-white p-4 shadow-xs sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-3xl">
             <div className="flex items-center gap-2 text-xs font-medium tracking-wider text-primary uppercase">
@@ -206,7 +206,7 @@ export function PowersBlocsView({
         <>
           {showPowers && (
             <section aria-label="Major Powers" className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Landmark className="h-4 w-4 text-primary" />
                   <h2 className="font-display text-xl font-medium text-foreground">
@@ -266,7 +266,7 @@ export function PowersBlocsView({
                             </span>
                           </div>
                           {power.currency_code && (
-                            <div className="mt-1 flex items-center justify-between gap-2 border-t border-border/60 pt-1">
+                            <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-1">
                               <span className="text-muted-foreground">Spot vs USD</span>
                               <span className="font-mono font-semibold text-primary tabular-nums">
                                 {power.currency_code === 'USD'

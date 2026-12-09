@@ -33,6 +33,7 @@ import {
 } from '@/lib/data/officialSources';
 import { useCountriesGeo, useCountryMetaList } from '@/lib/hooks/useBorderlessApi';
 import { useIsClient } from '@/lib/hooks/useLocalPrefs';
+import { useIsNarrowViewport } from '@/lib/hooks/useViewport';
 
 const EarthCanvas = dynamic(() => import('@/components/globe/EarthCanvas'), {
   ssr: false,
@@ -155,10 +156,7 @@ export function GlobeWorkspace({
   });
 
   const webglReady = useMemo(() => (isClient ? hasWebGL() : false), [isClient]);
-  const isNarrowMobile = useMemo(
-    () => (isClient ? window.innerWidth < 768 : false),
-    [isClient]
-  );
+  const isNarrowMobile = useIsNarrowViewport();
 
   const show2D =
     viewMode === '2d' ||
@@ -282,13 +280,14 @@ export function GlobeWorkspace({
   );
 
   return (
-    <div
-      className={`surface-elevated relative flex w-full flex-col overflow-hidden rounded-xl border border-border bg-[radial-gradient(circle_at_center,#eef4f8_0%,#d7e4ee_100%)] ${
-        mode === 'leaders'
-          ? 'h-[500px] sm:h-[560px] lg:h-[600px]'
-          : 'h-[370px] sm:h-[440px] lg:h-[540px]'
-      }`}
-    >
+    <div className="relative flex w-full flex-col gap-3 md:block">
+      <div
+        className={`surface-elevated relative flex w-full flex-col overflow-hidden rounded-xl border border-border bg-[radial-gradient(circle_at_center,#eef4f8_0%,#d7e4ee_100%)] ${
+          mode === 'leaders'
+            ? 'h-[320px] min-h-[250px] max-h-[65dvh] sm:h-[440px] md:h-[550px] md:max-h-none lg:h-[600px]'
+            : 'h-[290px] min-h-[240px] max-h-[60dvh] sm:h-[420px] md:h-[460px] md:max-h-none lg:h-[540px]'
+        }`}
+      >
       {/* Top overlay bar */}
       <div className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -463,27 +462,21 @@ export function GlobeWorkspace({
             <div className="flex items-center overflow-hidden rounded-lg border border-border bg-white/95 shadow-xs backdrop-blur-sm">
               <button
                 type="button"
-                aria-label="Zoom in map"
-                onClick={() => issueZoom('in')}
-                className="p-1.5 text-foreground transition-colors hover:bg-secondary"
+                aria-label="Zoom in map" onClick={() => issueZoom('in')} className="flex h-9 w-9 items-center justify-center text-foreground sm:h-8 sm:w-8 transition-colors hover:bg-secondary"
                 title="Zoom in"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
-                aria-label="Zoom out map"
-                onClick={() => issueZoom('out')}
-                className="border-x border-border p-1.5 text-foreground transition-colors hover:bg-secondary"
+                aria-label="Zoom out map" onClick={() => issueZoom('out')} className="flex h-9 w-9 items-center justify-center border-x border-border text-foreground sm:h-8 sm:w-8 transition-colors hover:bg-secondary"
                 title="Zoom out"
               >
                 <Minus className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
-                aria-label="Reset map view"
-                onClick={() => issueZoom('reset')}
-                className="p-1.5 text-foreground transition-colors hover:bg-secondary"
+                aria-label="Reset map view" onClick={() => issueZoom('reset')} className="flex h-9 w-9 items-center justify-center text-foreground sm:h-8 sm:w-8 transition-colors hover:bg-secondary"
                 title="Reset view"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -571,12 +564,13 @@ export function GlobeWorkspace({
           </GlobeErrorBoundary>
         )}
       </div>
+      </div>
+
 
       {/* Mode 1: Converter Action Bar */}
       {mode === 'converter' && selectedCountry && (
         <div
-          data-testid="globe-country-action-bar"
-          className="absolute right-3 bottom-3 left-3 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-white/96 px-3.5 py-2.5 shadow-md backdrop-blur-sm"
+          data-testid="globe-country-action-bar" className="z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-white/96 px-3.5 py-2.5 shadow-md backdrop-blur-sm md:absolute md:right-3 md:bottom-3 md:left-3 md:rounded-lg"
         >
           <div className="flex items-center gap-2 text-xs sm:text-sm">
             <span className="font-display text-base font-medium text-[#9A3412]">
@@ -637,7 +631,7 @@ export function GlobeWorkspace({
 
       {/* Mode 2: Leaders & Banks HUD Card */}
       {mode === 'leaders' && (
-        <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-20 flex items-end justify-between gap-3 sm:left-auto">
+        <div className="z-20 flex items-end justify-between gap-3 md:pointer-events-none md:absolute md:right-3 md:bottom-3 md:left-auto">
           {selectedCountry ? (
             <GovernanceHudCard
               country={selectedCountry}
