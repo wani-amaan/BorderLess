@@ -1,5 +1,6 @@
 'use client';
 
+import Decimal from 'decimal.js';
 import { ArrowLeftRight, Info, Star } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { CurrencySelect } from '@/components/converter/CurrencySelect';
@@ -18,6 +19,24 @@ interface ConverterCardProps {
   onOpenCountryInfo: (iso3: string) => void;
 }
 
+function convertReverseAmount(
+  targetAmountStr: string,
+  spotRateStr: string,
+  decimals = 4
+): string {
+  const amount = new Decimal(targetAmountStr);
+  const rate = new Decimal(spotRateStr);
+  if (
+    !amount.isFinite() ||
+    amount.isNegative() ||
+    !rate.isFinite() ||
+    rate.lte(0)
+  ) {
+    throw new Error('Invalid reverse FX input');
+  }
+  return amount.div(rate).toFixed(decimals);
+}
+
 export function ConverterCard({
   from,
   to,
@@ -26,7 +45,10 @@ export function ConverterCard({
   onSwap,
   onOpenCountryInfo,
 }: ConverterCardProps) {
-  const [amountInput, setAmountInput] = useState('100');
+  const [activeField, setActiveField] = useState<'from' | 'to'>('from');
+  const [fromRaw, setFromRaw] = useState('100');
+  const [toRaw, setToRaw] = useState('');
+
   const { data: ratesData, isLoading, isError } = useFxRates(from);
   const { data: countriesMeta = [] } = useCountryMetaList();
   const { recentPairs, favoritePairs, recordPair, toggleFavorite, isFavorite } =
@@ -35,16 +57,42 @@ export function ConverterCard({
   const currencies = ratesData?.currencies ?? {};
   const spotRate = from === to ? '1' : ratesData?.rates[to] ?? null;
 
-  const converted = useMemo(() => {
-    if (!spotRate) return null;
-    const cleaned = amountInput.trim();
+  const computedTo = useMemo(() => {
+    if (activeField !== 'from' || !spotRate) return null;
+    const cleaned = fromRaw.trim();
     if (!cleaned) return '0.0000';
     try {
       return convertAmount(cleaned, spotRate, 4);
     } catch {
       return null;
     }
-  }, [amountInput, spotRate]);
+  }, [activeField, fromRaw, spotRate]);
+
+  const computedFrom = useMemo(() => {
+    if (activeField !== 'to' || !spotRate) return null;
+    const cleaned = toRaw.trim();
+    if (!cleaned) return '0.0000';
+    try {
+      return convertReverseAmount(cleaned, spotRate, 4);
+    } catch {
+      return null;
+    }
+  }, [activeField, toRaw, spotRate]);
+
+  const fromInputValue =
+    activeField === 'from' ? fromRaw : computedFrom ?? '';
+  const toInputValue =
+    activeField === 'to' ? toRaw : computedTo ?? '';
+
+  const hasInvalidInput =
+    spotRate !== null &&
+    ((activeField === 'from' && computedTo === null) ||
+      (activeField === 'to' && computedFrom === null));
+
+  const summaryFrom =
+    activeField === 'from' ? fromRaw.trim() || '0' : computedFrom ?? '--';
+  const summaryTo =
+    activeField === 'to' ? toRaw.trim() || '0' : computedTo ?? '--';
 
   const inverseRate = useMemo(() => {
     if (!spotRate) return null;
@@ -105,7 +153,7 @@ export function ConverterCard({
         </button>
       </div>
 
-      {/* Amount */}
+      {/* Source Amount (Editable) */}
       <div className="mb-3.5">
         <label
           htmlFor="fx-amount-input"
@@ -113,16 +161,25 @@ export function ConverterCard({
         >
           Amount ({from})
         </label>
-        <input
-          id="fx-amount-input"
-          data-testid="fx-amount-input"
-          type="number"
-          min="0"
-          step="any"
-          value={amountInput}
-          onChange={(e) => setAmountInput(e.target.value)}
-          className="w-full rounded-lg border border-input bg-[#f8f6f1] px-3.5 py-2.5 font-mono text-lg font-semibold text-foreground tabular-nums transition-colors focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/20 focus:outline-none"
-        />
+        <div className="flex items-center gap-2 rounded-lg border border-input bg-[#f8f6f1] px-3.5 py-2.5 transition-colors focus-within:border-primary focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/20">
+          <input
+            id="fx-amount-input"
+            data-testid="fx-amount-input"
+            type="number"
+            min="0"
+            step="any"
+            value={fromInputValue}
+            onChange={(e) => {
+              setActiveField('from');
+              setFromRaw(e.target.value);
+            }}
+            placeholder="0.0000"
+            className="min-w-0 flex-1 bg-transparent font-mono text-lg font-semibold text-foreground tabular-nums focus:outline-none"
+          />
+          <span className="shrink-0 font-mono text-sm font-semibold text-primary">
+            {from}
+          </span>
+        </div>
       </div>
 
       {/* From / Swap / To */}
@@ -142,6 +199,10 @@ export function ConverterCard({
           type="button"
           data-testid="fx-swap-button"
           onClick={() => {
+            if (activeField === 'to') {
+              setFromRaw(toRaw);
+              setActiveField('from');
+            }
             onSwap();
             recordPair(to, from);
           }}
@@ -163,7 +224,7 @@ export function ConverterCard({
         />
       </div>
 
-      {/* Result Readout */}
+      {/* Target Amount (Two-way Editable) & Rate Readout */}
       <div
         data-testid="fx-converted-output"
         className="mt-4 rounded-xl border border-primary/20 bg-[#f6f4ee] p-3.5 sm:p-4"
@@ -173,22 +234,52 @@ export function ConverterCard({
             <div className="h-3 w-24 animate-pulse rounded bg-white" />
             <div className="h-8 w-44 animate-pulse rounded bg-white" />
           </div>
-        ) : isError ? (
+        ) : isError || spotRate === null ? (
           <div className="text-sm text-[#B91C1C]">
             Unable to fetch live spot rates.
           </div>
-        ) : converted !== null && spotRate !== null ? (
+        ) : (
           <>
-            <div className="text-xs font-medium text-muted-foreground break-words">
-              {amountInput || '0'} {from} =
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+              <label
+                htmlFor="fx-to-amount-input"
+                className="text-[11px] tracking-wide uppercase"
+              >
+                Converted ({to})
+              </label>
+              <span className="font-mono text-[11px] tabular-nums break-words">
+                {summaryFrom} {from} = {summaryTo} {to}
+              </span>
             </div>
-            <div className="mt-1 font-mono text-2xl font-bold tracking-tight text-primary tabular-nums break-all sm:text-3xl sm:break-normal">
-              {converted}{' '}
-              <span className="text-base font-semibold text-[#15803D] sm:text-lg">
+
+            <div className="flex items-center gap-2 rounded-lg border border-input bg-white px-3 py-2 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
+              <input
+                id="fx-to-amount-input"
+                data-testid="fx-to-amount-input"
+                type="number"
+                min="0"
+                step="any"
+                aria-label={`Converted amount in ${to}`}
+                value={toInputValue}
+                onChange={(e) => {
+                  setActiveField('to');
+                  setToRaw(e.target.value);
+                }}
+                placeholder="0.0000"
+                className="min-w-0 flex-1 bg-transparent font-mono text-2xl font-bold tracking-tight text-primary tabular-nums focus:outline-none sm:text-3xl"
+              />
+              <span className="shrink-0 font-mono text-base font-semibold text-[#15803D] sm:text-lg">
                 {to}
               </span>
             </div>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2 text-[11px] text-muted-foreground">
+
+            {hasInvalidInput && (
+              <div className="mt-1.5 text-xs font-medium text-[#B45309]">
+                Enter a valid non-negative amount.
+              </div>
+            )}
+
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2 text-[11px] text-muted-foreground">
               <span className="font-mono tabular-nums">
                 1 {from} = {spotRate} {to}
               </span>
@@ -199,10 +290,6 @@ export function ConverterCard({
               )}
             </div>
           </>
-        ) : (
-          <div className="text-sm text-[#B45309]">
-            Enter a valid non-negative amount.
-          </div>
         )}
       </div>
 

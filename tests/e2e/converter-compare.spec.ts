@@ -232,6 +232,13 @@ test('Converter & Globe, 2D map country click, Country Drawer, and Compare Count
   // 1. Default USD -> INR calculation (100 * 84.25 = 8425.0000)
   await expect(page.getByTestId('fx-converted-output')).toContainText('8425.0000');
 
+  // 1b. Two-way conversion: editing target (INR) updates source (USD) above and vice versa
+  await expect(page.getByTestId('fx-to-amount-input')).toHaveValue('8425.0000');
+  await page.getByTestId('fx-to-amount-input').fill('4212.5');
+  await expect(page.getByTestId('fx-amount-input')).toHaveValue('50.0000');
+  await page.getByTestId('fx-amount-input').fill('100');
+  await expect(page.getByTestId('fx-to-amount-input')).toHaveValue('8425.0000');
+
   // 2. Swap currencies (INR -> USD)
   await page.getByTestId('fx-swap-button').click();
   await expect(page.getByTestId('fx-converted-output')).toContainText('1.1869');
