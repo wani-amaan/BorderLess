@@ -19,6 +19,12 @@ interface ConverterCardProps {
   onOpenCountryInfo: (iso3: string) => void;
 }
 
+const MAX_INPUT_CHARS = 24;
+
+function clampNumericInput(raw: string): string {
+  return raw.length > MAX_INPUT_CHARS ? raw.slice(0, MAX_INPUT_CHARS) : raw;
+}
+
 function convertReverseAmount(
   targetAmountStr: string,
   spotRateStr: string,
@@ -123,7 +129,7 @@ export function ConverterCard({
   return (
     <section
       aria-label="Currency converter"
-      className="surface-elevated flex min-w-0 flex-col rounded-xl border border-border bg-card p-4 sm:p-5"
+      className="surface-elevated flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card p-4 sm:p-5"
     >
       <div className="mb-4 flex items-start justify-between gap-2 border-b border-border/80 pb-3.5">
         <div className="min-w-0 flex-1">
@@ -154,14 +160,14 @@ export function ConverterCard({
       </div>
 
       {/* Source Amount (Editable) */}
-      <div className="mb-3.5">
+      <div className="mb-3.5 min-w-0">
         <label
           htmlFor="fx-amount-input"
           className="mb-1.5 block text-[11px] font-medium tracking-wide text-muted-foreground uppercase"
         >
           Amount ({from})
         </label>
-        <div className="flex items-center gap-2 rounded-lg border border-input bg-[#f8f6f1] px-3.5 py-2.5 transition-colors focus-within:border-primary focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/20">
+        <div className="flex min-w-0 items-center gap-2 rounded-lg border border-input bg-[#f8f6f1] px-3.5 py-2.5 transition-colors focus-within:border-primary focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/20">
           <input
             id="fx-amount-input"
             data-testid="fx-amount-input"
@@ -171,10 +177,10 @@ export function ConverterCard({
             value={fromInputValue}
             onChange={(e) => {
               setActiveField('from');
-              setFromRaw(e.target.value);
+              setFromRaw(clampNumericInput(e.target.value));
             }}
             placeholder="0.0000"
-            className="min-w-0 flex-1 bg-transparent font-mono text-lg font-semibold text-foreground tabular-nums focus:outline-none"
+            className="w-full min-w-0 flex-1 bg-transparent font-mono text-lg font-semibold text-foreground tabular-nums [appearance:textfield] focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
           />
           <span className="shrink-0 font-mono text-sm font-semibold text-primary">
             {from}
@@ -227,7 +233,7 @@ export function ConverterCard({
       {/* Target Amount (Two-way Editable) & Rate Readout */}
       <div
         data-testid="fx-converted-output"
-        className="mt-4 rounded-xl border border-primary/20 bg-[#f6f4ee] p-3.5 sm:p-4"
+        className="mt-4 min-w-0 overflow-hidden rounded-xl border border-primary/20 bg-[#f6f4ee] p-3.5 sm:p-4"
       >
         {isLoading ? (
           <div className="space-y-2 py-1">
@@ -240,19 +246,19 @@ export function ConverterCard({
           </div>
         ) : (
           <>
-            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+            <div className="mb-1.5 flex min-w-0 flex-col gap-0.5 text-xs font-medium text-muted-foreground sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
               <label
                 htmlFor="fx-to-amount-input"
-                className="text-[11px] tracking-wide uppercase"
+                className="shrink-0 text-[11px] tracking-wide uppercase"
               >
                 Converted ({to})
               </label>
-              <span className="font-mono text-[11px] tabular-nums break-words">
+              <span className="min-w-0 max-w-full font-mono text-[11px] tabular-nums break-all">
                 {summaryFrom} {from} = {summaryTo} {to}
               </span>
             </div>
 
-            <div className="flex items-center gap-2 rounded-lg border border-input bg-white px-3 py-2 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
+            <div className="flex min-w-0 items-center gap-2 rounded-lg border border-input bg-white px-3 py-2 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
               <input
                 id="fx-to-amount-input"
                 data-testid="fx-to-amount-input"
@@ -263,10 +269,14 @@ export function ConverterCard({
                 value={toInputValue}
                 onChange={(e) => {
                   setActiveField('to');
-                  setToRaw(e.target.value);
+                  setToRaw(clampNumericInput(e.target.value));
                 }}
                 placeholder="0.0000"
-                className="min-w-0 flex-1 bg-transparent font-mono text-2xl font-bold tracking-tight text-primary tabular-nums focus:outline-none sm:text-3xl"
+                className={`w-full min-w-0 flex-1 bg-transparent font-mono font-bold tracking-tight text-primary tabular-nums [appearance:textfield] focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
+                  toInputValue.length > 16
+                    ? 'text-base sm:text-xl'
+                    : 'text-2xl sm:text-3xl'
+                }`}
               />
               <span className="shrink-0 font-mono text-base font-semibold text-[#15803D] sm:text-lg">
                 {to}
@@ -279,12 +289,12 @@ export function ConverterCard({
               </div>
             )}
 
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2 text-[11px] text-muted-foreground">
-              <span className="font-mono tabular-nums">
+            <div className="mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2 text-[11px] text-muted-foreground">
+              <span className="min-w-0 font-mono tabular-nums break-all">
                 1 {from} = {spotRate} {to}
               </span>
               {inverseRate && (
-                <span className="font-mono tabular-nums">
+                <span className="min-w-0 font-mono tabular-nums break-all">
                   1 {to} = {inverseRate} {from}
                 </span>
               )}

@@ -239,6 +239,19 @@ test('Converter & Globe, 2D map country click, Country Drawer, and Compare Count
   await page.getByTestId('fx-amount-input').fill('100');
   await expect(page.getByTestId('fx-to-amount-input')).toHaveValue('8425.0000');
 
+  // 1c. Extreme digit string never breaks or overflows the converter card
+  await page.getByTestId('fx-amount-input').fill('9'.repeat(60));
+  await expect(page.getByTestId('fx-amount-input')).toHaveValue('9'.repeat(24));
+  const noHorizontalOverflow = await page.evaluate(() => {
+    const box = document.querySelector('[data-testid="fx-converted-output"]');
+    const boxOk = box ? box.scrollWidth <= box.clientWidth + 1 : false;
+    const pageOk = document.documentElement.scrollWidth <= window.innerWidth + 1;
+    return boxOk && pageOk;
+  });
+  expect(noHorizontalOverflow).toBe(true);
+  await page.getByTestId('fx-amount-input').fill('100');
+  await expect(page.getByTestId('fx-to-amount-input')).toHaveValue('8425.0000');
+
   // 2. Swap currencies (INR -> USD)
   await page.getByTestId('fx-swap-button').click();
   await expect(page.getByTestId('fx-converted-output')).toContainText('1.1869');
