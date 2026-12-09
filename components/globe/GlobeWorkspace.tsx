@@ -387,6 +387,7 @@ export function GlobeWorkspace({
                     value={leaderSearch}
                     onChange={(e) => setLeaderSearch(e.target.value)}
                     placeholder="Jump to country (e.g. India, USA)..."
+                    maxLength={80}
                     aria-label="Jump to country on Leaders & Banks atlas"
                     className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
                   />
@@ -469,7 +470,8 @@ export function GlobeWorkspace({
                           value={zoneQuery}
                           onChange={(e) => setZoneQuery(e.target.value)}
                           placeholder="Search blocs, HQ, or currency zones..."
-                          aria-label="Search regional blocs and currency zones"
+                          maxLength={80}
+                            aria-label="Search regional blocs and currency zones"
                           className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
                         />
                         {zoneQuery && (

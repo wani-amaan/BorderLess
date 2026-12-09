@@ -2,6 +2,7 @@
 
 import Decimal from 'decimal.js';
 import { ArrowLeftRight, Info, Star } from 'lucide-react';
+import type React from 'react';
 import { useMemo, useState } from 'react';
 import { CurrencySelect } from '@/components/converter/CurrencySelect';
 import { HistoryChart } from '@/components/converter/HistoryChart';
@@ -20,9 +21,26 @@ interface ConverterCardProps {
 }
 
 const MAX_INPUT_CHARS = 24;
+const MAX_SAFE_AMOUNT = new Decimal('1e18');
 
 function clampNumericInput(raw: string): string {
   return raw.length > MAX_INPUT_CHARS ? raw.slice(0, MAX_INPUT_CHARS) : raw;
+}
+
+function preventExponentKeys(e: React.KeyboardEvent<HTMLInputElement>) {
+  if (e.key === 'e' || e.key === 'E' || e.key === '+' || e.key === '-') {
+    e.preventDefault();
+  }
+}
+
+function isWithinAmountBounds(raw: string): boolean {
+  if (!raw || /[eE+\-]/.test(raw)) return false;
+  try {
+    const d = new Decimal(raw);
+    return d.isFinite() && !d.isNegative() && d.lte(MAX_SAFE_AMOUNT);
+  } catch {
+    return false;
+  }
 }
 
 function convertReverseAmount(
@@ -67,6 +85,7 @@ export function ConverterCard({
     if (activeField !== 'from' || !spotRate) return null;
     const cleaned = fromRaw.trim();
     if (!cleaned) return '0.0000';
+    if (!isWithinAmountBounds(cleaned)) return null;
     try {
       return convertAmount(cleaned, spotRate, 4);
     } catch {
@@ -78,6 +97,7 @@ export function ConverterCard({
     if (activeField !== 'to' || !spotRate) return null;
     const cleaned = toRaw.trim();
     if (!cleaned) return '0.0000';
+    if (!isWithinAmountBounds(cleaned)) return null;
     try {
       return convertReverseAmount(cleaned, spotRate, 4);
     } catch {
@@ -174,6 +194,7 @@ export function ConverterCard({
             type="number"
             min="0"
             step="any"
+            onKeyDown={preventExponentKeys}
             value={fromInputValue}
             onChange={(e) => {
               setActiveField('from');
@@ -266,6 +287,7 @@ export function ConverterCard({
                 min="0"
                 step="any"
                 aria-label={`Converted amount in ${to}`}
+                onKeyDown={preventExponentKeys}
                 value={toInputValue}
                 onChange={(e) => {
                   setActiveField('to');
@@ -285,7 +307,7 @@ export function ConverterCard({
 
             {hasInvalidInput && (
               <div className="mt-1.5 text-xs font-medium text-[#B45309]">
-                Enter a valid non-negative amount.
+                Enter a valid non-negative amount up to 1e18 (1,000,000,000,000,000,000).
               </div>
             )}
 

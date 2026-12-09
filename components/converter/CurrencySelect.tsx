@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 interface CurrencySelectProps {
@@ -94,12 +94,23 @@ export function CurrencySelect({
             <input
               type="text"
               autoFocus
+              maxLength={64}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search code or currency..."
               aria-label={`Search ${label} currency`}
-              className="min-h-[32px] w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+              className="min-h-[32px] min-w-0 w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
             />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear currency search"
+                onClick={() => setQuery('')}
+                className="rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
           </div>
           <ul
             className="max-h-[min(14rem,42dvh)] overflow-y-auto overscroll-contain p-1"

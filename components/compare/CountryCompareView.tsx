@@ -76,12 +76,17 @@ export function CountryCompareView() {
   const q2 = useCountryProfile(slot2);
   const q3 = useCountryProfile(slot3 || null);
 
-  const profiles = [q1.data, q2.data, slot3 ? q3.data : undefined].filter(
-    (p): p is CountryProfileResponse => Boolean(p)
-  );
+  const slotProfiles = [
+    q1.data ? { slotKey: `slot1-${q1.data.iso3}`, profile: q1.data } : null,
+    q2.data ? { slotKey: `slot2-${q2.data.iso3}`, profile: q2.data } : null,
+    slot3 && q3.data ? { slotKey: `slot3-${q3.data.iso3}`, profile: q3.data } : null,
+  ].filter((item): item is { slotKey: string; profile: CountryProfileResponse } => Boolean(item));
 
-  const chartData = profiles.map((p) => ({
-    name: p.name,
+  const profiles = slotProfiles.map((s) => s.profile);
+
+  const chartData = slotProfiles.map(({ slotKey, profile: p }, idx) => ({
+    slotKey,
+    name: profiles.filter((x) => x.iso3 === p.iso3).length > 1 ? `${p.name} (#${idx + 1})` : p.name,
     value: p.indicators[metric].value,
     year: p.indicators[metric].year,
   }));
@@ -135,11 +140,11 @@ export function CountryCompareView() {
         <table className="w-full min-w-[540px] border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-border bg-[#f6f4ee] text-xs text-muted-foreground">
-              <th className="sticky left-0 z-10 bg-[#f6f4ee] px-3 py-3 font-medium sm:px-4">
+              <th className="sticky left-0 z-10 max-w-[132px] bg-[#f6f4ee] px-3 py-3 font-medium sm:max-w-none sm:px-4">
                 Indicator
               </th>
-              {profiles.map((p) => (
-                <th key={p.iso3} className="px-3 py-3 font-semibold text-foreground sm:px-4">
+              {slotProfiles.map(({ slotKey, profile: p }) => (
+                <th key={slotKey} className="px-3 py-3 font-semibold text-foreground sm:px-4">
                   <div className="flex items-center gap-2">
                     {p.flag_svg && (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -159,10 +164,10 @@ export function CountryCompareView() {
           </thead>
           <tbody className="divide-y divide-border/80 text-xs sm:text-sm">
             <tr className="transition-colors hover:bg-[#faf9f6]">
-              <td className="sticky left-0 z-10 bg-card px-3 py-3 text-muted-foreground sm:px-4">
+              <td className="sticky left-0 z-10 max-w-[132px] bg-card px-3 py-3 text-muted-foreground sm:max-w-none sm:px-4">
                 Currency &amp; Rate vs USD
               </td>
-              {profiles.map((p) => {
+              {slotProfiles.map(({ slotKey, profile: p }) => {
                 const code = p.currency_code;
                 const rate =
                   code === 'USD'
@@ -171,7 +176,7 @@ export function CountryCompareView() {
                     ? usdRates.rates[code]
                     : null;
                 return (
-                  <td key={p.iso3} className="px-3 py-3 font-mono font-medium text-primary tabular-nums sm:px-4">
+                  <td key={slotKey} className="px-3 py-3 font-mono font-medium text-primary tabular-nums sm:px-4">
                     {code ? (
                       <>
                         {code}{' '}
@@ -187,11 +192,11 @@ export function CountryCompareView() {
               })}
             </tr>
             <tr className="transition-colors hover:bg-[#faf9f6]">
-              <td className="sticky left-0 z-10 bg-card px-3 py-3 text-muted-foreground sm:px-4">
+              <td className="sticky left-0 z-10 max-w-[132px] bg-card px-3 py-3 text-muted-foreground sm:max-w-none sm:px-4">
                 Inflation (%)
               </td>
-              {profiles.map((p) => (
-                <td key={p.iso3} className="px-3 py-3 font-mono tabular-nums sm:px-4">
+              {slotProfiles.map(({ slotKey, profile: p }) => (
+                <td key={slotKey} className="px-3 py-3 font-mono tabular-nums sm:px-4">
                   {p.indicators.inflation_pct.value !== null
                     ? `${p.indicators.inflation_pct.value.toFixed(2)}% (${p.indicators.inflation_pct.year})`
                     : 'N/A'}
@@ -199,11 +204,11 @@ export function CountryCompareView() {
               ))}
             </tr>
             <tr className="transition-colors hover:bg-[#faf9f6]">
-              <td className="sticky left-0 z-10 bg-card px-3 py-3 text-muted-foreground sm:px-4">
+              <td className="sticky left-0 z-10 max-w-[132px] bg-card px-3 py-3 text-muted-foreground sm:max-w-none sm:px-4">
                 GDP (Current USD)
               </td>
-              {profiles.map((p) => (
-                <td key={p.iso3} className="px-3 py-3 font-mono tabular-nums sm:px-4">
+              {slotProfiles.map(({ slotKey, profile: p }) => (
+                <td key={slotKey} className="px-3 py-3 font-mono tabular-nums sm:px-4">
                   {p.indicators.gdp_usd.value !== null
                     ? `${formatCompactNumber(p.indicators.gdp_usd.value)} (${p.indicators.gdp_usd.year})`
                     : 'N/A'}
@@ -211,11 +216,11 @@ export function CountryCompareView() {
               ))}
             </tr>
             <tr className="transition-colors hover:bg-[#faf9f6]">
-              <td className="sticky left-0 z-10 bg-card px-3 py-3 text-muted-foreground sm:px-4">
+              <td className="sticky left-0 z-10 max-w-[132px] bg-card px-3 py-3 text-muted-foreground sm:max-w-none sm:px-4">
                 GDP per Capita
               </td>
-              {profiles.map((p) => (
-                <td key={p.iso3} className="px-3 py-3 font-mono tabular-nums sm:px-4">
+              {slotProfiles.map(({ slotKey, profile: p }) => (
+                <td key={slotKey} className="px-3 py-3 font-mono tabular-nums sm:px-4">
                   {p.indicators.gdp_per_capita_usd.value !== null
                     ? `${formatCompactNumber(p.indicators.gdp_per_capita_usd.value)} (${p.indicators.gdp_per_capita_usd.year})`
                     : 'N/A'}
@@ -223,11 +228,11 @@ export function CountryCompareView() {
               ))}
             </tr>
             <tr className="transition-colors hover:bg-[#faf9f6]">
-              <td className="sticky left-0 z-10 bg-card px-3 py-3 text-muted-foreground sm:px-4">
+              <td className="sticky left-0 z-10 max-w-[132px] bg-card px-3 py-3 text-muted-foreground sm:max-w-none sm:px-4">
                 Population
               </td>
-              {profiles.map((p) => (
-                <td key={p.iso3} className="px-3 py-3 font-mono tabular-nums sm:px-4">
+              {slotProfiles.map(({ slotKey, profile: p }) => (
+                <td key={slotKey} className="px-3 py-3 font-mono tabular-nums sm:px-4">
                   {p.indicators.population.value !== null
                     ? `${formatPopulation(p.indicators.population.value)} (${p.indicators.population.year})`
                     : 'N/A'}
@@ -235,11 +240,11 @@ export function CountryCompareView() {
               ))}
             </tr>
             <tr className="transition-colors hover:bg-[#faf9f6]">
-              <td className="sticky left-0 z-10 bg-card px-3 py-3 text-muted-foreground sm:px-4">
+              <td className="sticky left-0 z-10 max-w-[132px] bg-card px-3 py-3 text-muted-foreground sm:max-w-none sm:px-4">
                 Capital / Region
               </td>
-              {profiles.map((p) => (
-                <td key={p.iso3} className="px-3 py-3 text-foreground sm:px-4">
+              {slotProfiles.map(({ slotKey, profile: p }) => (
+                <td key={slotKey} className="px-3 py-3 text-foreground sm:px-4">
                   {p.capital} {'\u2022'} {p.region}
                 </td>
               ))}

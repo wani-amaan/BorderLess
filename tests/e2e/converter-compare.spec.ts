@@ -249,6 +249,9 @@ test('Converter & Globe, 2D map country click, Country Drawer, and Compare Count
     return boxOk && pageOk;
   });
   expect(noHorizontalOverflow).toBe(true);
+  // 1d. Scientific notation / over-limit inputs are safely bounded without UI overflow
+  await page.getByTestId('fx-amount-input').fill('1e300');
+  await expect(page.getByTestId('fx-converted-output')).toContainText('1e18');
   await page.getByTestId('fx-amount-input').fill('100');
   await expect(page.getByTestId('fx-to-amount-input')).toHaveValue('8425.0000');
 

@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Scale,
   Search,
+  X,
   ShieldCheck,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -255,7 +256,7 @@ export function PowersBlocsView({
                     <div
                       key={power.iso3}
                       data-testid={`power-card-${power.iso3}`}
-                      className="flex flex-col justify-between rounded-xl border border-border bg-white p-4 shadow-2xs"
+                      className="flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border border-border bg-white p-4 shadow-2xs"
                     >
                       <div className="space-y-3">
                         <div className="flex items-start justify-between gap-3 border-b border-border/80 pb-3">
@@ -430,7 +431,7 @@ export function PowersBlocsView({
                         <div
                           key={bloc.id}
                           data-testid={`bloc-card-${bloc.id}`}
-                          className="flex flex-col justify-between rounded-xl border border-border bg-white p-4 shadow-2xs"
+                          className="flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border border-border bg-white p-4 shadow-2xs"
                         >
                           <div className="space-y-3">
                             <div className="flex items-start justify-between gap-3 border-b border-border/80 pb-3">
@@ -624,7 +625,7 @@ export function PowersBlocsView({
                         <div
                           key={zone.id}
                           data-testid={`currency-zone-card-${zone.id}`}
-                          className="flex flex-col justify-between rounded-xl border border-border bg-white p-4 shadow-2xs"
+                          className="flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border border-border bg-white p-4 shadow-2xs"
                         >
                           <div className="space-y-2.5">
                             <div className="flex items-start justify-between gap-2 border-b border-border/80 pb-2">
@@ -720,7 +721,7 @@ export function PowersBlocsView({
                     <div
                       key={inst.id}
                       data-testid={`institution-card-${inst.id}`}
-                      className="flex flex-col justify-between rounded-xl border border-border bg-white p-4 shadow-2xs"
+                      className="flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border border-border bg-white p-4 shadow-2xs"
                     >
                       <div className="space-y-2.5">
                         <div className="flex items-start justify-between gap-2 border-b border-border/80 pb-2.5">
