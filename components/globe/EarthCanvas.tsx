@@ -128,11 +128,11 @@ export default function EarthCanvas({
       .atmosphereAltitude(0.1)
       .showGraticules(false)
       .polygonsTransitionDuration(0)
-      .polygonCapCurvatureResolution(isSoftware ? 7 : 4)
+      .polygonCapCurvatureResolution(isSoftware ? 4 : 2.5)
       .polygonSideColor(() => '')
       .polygonAltitude((obj: object) => {
         const iso = (obj as GeoFeature).properties.ISO_A3;
-        return iso === 'IND' ? 0.015 : 0.012;
+        return iso === 'IND' ? 0.022 : 0.018;
       })
       .polygonStrokeColor((obj: object) => {
         const iso = (obj as GeoFeature).properties.ISO_A3;

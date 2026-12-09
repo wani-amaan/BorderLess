@@ -13,6 +13,7 @@ interface FlatMapFallbackProps {
   zoom: number;
   center: { x: number; y: number };
   onCenterChange: (next: { x: number; y: number }) => void;
+  onWheelZoom?: (factor: number) => void;
   onSelectIso3: (iso3: string) => void;
 }
 
@@ -62,6 +63,7 @@ export function FlatMapFallback({
   zoom,
   center,
   onCenterChange,
+  onWheelZoom,
   onSelectIso3,
 }: FlatMapFallbackProps) {
   const [hovered, setHovered] = useState<{ iso3: string; name: string } | null>(
@@ -69,18 +71,22 @@ export function FlatMapFallback({
   );
   const draggingRef = useRef<{
     active: boolean;
+    pointerId: number | null;
     startX: number;
     startY: number;
     origCx: number;
     origCy: number;
     moved: boolean;
+    captured: boolean;
   }>({
     active: false,
+    pointerId: null,
     startX: 0,
     startY: 0,
     origCx: FLAT_MAP_W / 2,
     origCy: FLAT_MAP_H / 2,
     moved: false,
+    captured: false,
   });
   const svgRef = useRef<SVGSVGElement | null>(null);
 
@@ -121,43 +127,86 @@ export function FlatMapFallback({
   const vbX = clampedCx - vbW / 2;
   const vbY = clampedCy - vbH / 2;
 
+  const endDrag = (el: HTMLDivElement) => {
+    const { captured, pointerId } = draggingRef.current;
+    if (captured && pointerId !== null) {
+      try {
+        el.releasePointerCapture(pointerId);
+      } catch {
+        // Ignore if pointer already released
+      }
+    }
+    draggingRef.current.active = false;
+    draggingRef.current.captured = false;
+    draggingRef.current.pointerId = null;
+  };
+
   return (
     <div
       data-testid="flat-map-fallback"
-      className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#dbe6ef] select-none"
+      className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-[#dbe6ef] select-none ${
+        zoom > 1 ? 'touch-none' : 'touch-pan-y'
+      }`}
+      onWheel={(e) => {
+        if (!onWheelZoom || !e.ctrlKey) return;
+        e.preventDefault();
+        onWheelZoom(e.deltaY < 0 ? 1.25 : 0.8);
+      }}
       onPointerDown={(e) => {
         if (zoom <= 1) {
           draggingRef.current.moved = false;
+          draggingRef.current.active = false;
           return;
         }
         draggingRef.current = {
           active: true,
+          pointerId: e.pointerId,
           startX: e.clientX,
           startY: e.clientY,
           origCx: clampedCx,
           origCy: clampedCy,
           moved: false,
+          captured: false,
         };
       }}
       onPointerMove={(e) => {
         if (!draggingRef.current.active || !svgRef.current) return;
         const dxPx = e.clientX - draggingRef.current.startX;
         const dyPx = e.clientY - draggingRef.current.startY;
-        if (Math.hypot(dxPx, dyPx) > 4) draggingRef.current.moved = true;
+        if (Math.hypot(dxPx, dyPx) > 4) {
+          draggingRef.current.moved = true;
+          if (!draggingRef.current.captured) {
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              draggingRef.current.captured = true;
+            } catch {
+              // Ignore synthetic events
+            }
+          }
+        }
         const rect = svgRef.current.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return;
-        const dxSvg = (dxPx / rect.width) * vbW;
-        const dySvg = (dyPx / rect.height) * vbH;
+        const scale = Math.min(rect.width / vbW, rect.height / vbH);
+        if (scale <= 0) return;
+        const dxSvg = dxPx / scale;
+        const dySvg = dyPx / scale;
         onCenterChange({
-          x: Math.max(vbW / 2, Math.min(FLAT_MAP_W - vbW / 2, draggingRef.current.origCx - dxSvg)),
-          y: Math.max(vbH / 2, Math.min(FLAT_MAP_H - vbH / 2, draggingRef.current.origCy - dySvg)),
+          x: Math.max(
+            vbW / 2,
+            Math.min(FLAT_MAP_W - vbW / 2, draggingRef.current.origCx - dxSvg)
+          ),
+          y: Math.max(
+            vbH / 2,
+            Math.min(FLAT_MAP_H - vbH / 2, draggingRef.current.origCy - dySvg)
+          ),
         });
       }}
-      onPointerUp={() => {
-        draggingRef.current.active = false;
-      }}
-      onPointerLeave={() => {
-        draggingRef.current.active = false;
+      onPointerUp={(e) => endDrag(e.currentTarget)}
+      onPointerCancel={(e) => endDrag(e.currentTarget)}
+      onPointerLeave={(e) => {
+        if (!draggingRef.current.captured) {
+          endDrag(e.currentTarget);
+        }
       }}
     >
       <svg

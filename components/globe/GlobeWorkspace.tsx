@@ -82,6 +82,13 @@ interface GlobeWorkspaceProps {
 
 const DEFAULT_2D_CENTER = { x: FLAT_MAP_W / 2, y: FLAT_MAP_H / 2 };
 
+function projectFlat(lng: number, lat: number): { x: number; y: number } {
+  return {
+    x: ((lng + 180) / 360) * FLAT_MAP_W,
+    y: ((90 - lat) / 180) * FLAT_MAP_H,
+  };
+}
+
 export function GlobeWorkspace({
   mode,
   fromCurrency,
@@ -101,6 +108,7 @@ export function GlobeWorkspace({
   const [zoomCommand, setZoomCommand] = useState<MapZoomCommand | null>(null);
   const [zoom2D, setZoom2D] = useState(1);
   const [center2D, setCenter2D] = useState(DEFAULT_2D_CENTER);
+  const [hasPanned2D, setHasPanned2D] = useState(false);
 
   const webglReady = useMemo(() => (isClient ? hasWebGL() : false), [isClient]);
   const isNarrowMobile = useMemo(
@@ -140,19 +148,34 @@ export function GlobeWorkspace({
 
   const features = geo?.features ?? [];
 
+  const applyZoom2D = (nextZoomRaw: number) => {
+    const next = Math.max(1, Math.min(6, Number(nextZoomRaw.toFixed(2))));
+    if (next <= 1) {
+      setZoom2D(1);
+      setCenter2D(DEFAULT_2D_CENTER);
+      setHasPanned2D(false);
+      return;
+    }
+    if (zoom2D <= 1 && !hasPanned2D) {
+      const target =
+        selectedCountry ?? (mode === 'converter' ? fromCountry : null);
+      if (target) {
+        setCenter2D(projectFlat(target.lng, target.lat));
+      }
+    }
+    setZoom2D(next);
+  };
+
   const issueZoom = (type: 'in' | 'out' | 'reset') => {
     if (show2D) {
       if (type === 'in') {
-        setZoom2D((z) => Math.min(4.5, Number((z * 1.4).toFixed(2))));
+        applyZoom2D(zoom2D * 1.45);
       } else if (type === 'out') {
-        setZoom2D((z) => {
-          const next = Math.max(1, Number((z / 1.4).toFixed(2)));
-          if (next === 1) setCenter2D(DEFAULT_2D_CENTER);
-          return next;
-        });
+        applyZoom2D(zoom2D / 1.45);
       } else {
         setZoom2D(1);
         setCenter2D(DEFAULT_2D_CENTER);
+        setHasPanned2D(false);
       }
       return;
     }
@@ -169,7 +192,11 @@ export function GlobeWorkspace({
       toCountry={mode === 'converter' ? toCountry : null}
       zoom={zoom2D}
       center={center2D}
-      onCenterChange={setCenter2D}
+      onCenterChange={(next) => {
+        setHasPanned2D(true);
+        setCenter2D(next);
+      }}
+      onWheelZoom={(factor) => applyZoom2D(zoom2D * factor)}
       onSelectIso3={setSelectedIso3}
     />
   );
@@ -228,6 +255,10 @@ export function GlobeWorkspace({
                       onClick={() => {
                         setSelectedIso3(c.iso3);
                         setLeaderSearch('');
+                        if (show2D) {
+                          setCenter2D(projectFlat(c.lng, c.lat));
+                          setHasPanned2D(true);
+                        }
                       }}
                       className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs text-foreground transition-colors hover:bg-secondary"
                     >

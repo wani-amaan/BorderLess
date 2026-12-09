@@ -80,6 +80,38 @@ function ringSpan(ring) {
   return { dx: maxX - minX, dy: maxY - minY, areaProxy: (maxX - minX) * (maxY - minY) };
 }
 
+function densifyRing(ring, maxStepDeg = 1.4) {
+  if (!Array.isArray(ring) || ring.length < 4) return ring;
+  const out = [];
+  for (let i = 0; i < ring.length - 1; i++) {
+    const [x1, y1] = ring[i];
+    const [x2, y2] = ring[i + 1];
+    if (out.length === 0 || out[out.length - 1][0] !== x1 || out[out.length - 1][1] !== y1) {
+      out.push([x1, y1]);
+    }
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const span = Math.max(Math.abs(dx), Math.abs(dy));
+    if (span > maxStepDeg && Math.abs(dx) < 180) {
+      const steps = Math.ceil(span / maxStepDeg);
+      for (let s = 1; s < steps; s++) {
+        const rx = Number((x1 + (dx * s) / steps).toFixed(3));
+        const ry = Number((y1 + (dy * s) / steps).toFixed(3));
+        const prev = out[out.length - 1];
+        if (prev[0] !== rx || prev[1] !== ry) {
+          out.push([rx, ry]);
+        }
+      }
+    }
+  }
+  const first = out[0];
+  const last = out[out.length - 1];
+  if (first && (!last || first[0] !== last[0] || first[1] !== last[1])) {
+    out.push([first[0], first[1]]);
+  }
+  return out.length >= 4 ? out : ring;
+}
+
 function normalizeRing(rawRing, wantClockwise) {
   const deduped = [];
   for (const pt of rawRing) {
@@ -106,7 +138,7 @@ function normalizeRing(rawRing, wantClockwise) {
   if ((wantClockwise && area > 0) || (!wantClockwise && area < 0)) {
     deduped.reverse();
   }
-  return deduped;
+  return densifyRing(deduped, 1.4);
 }
 
 function simplifyGeometry(geometry, epsilon, minSpan, keepHoles = false) {

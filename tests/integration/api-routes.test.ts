@@ -348,4 +348,83 @@ describe('API routes integration', () => {
     expect(data.global_institutions.some((g) => g.id === 'UN')).toBe(true);
     expect(data.global_institutions.some((g) => g.id === 'ICJ')).toBe(true);
   });
+
+  it('GET /api/country/[iso3]/governance falls back to Wikipedia Infobox + Currency Authority when Wikidata SPARQL fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('query.wikidata.org')) {
+          return makeJsonResponse({ error: 'throttled' }, 503);
+        }
+        if (url.includes('en.wikipedia.org') && url.includes('titles=Madagascar')) {
+          return makeJsonResponse({
+            query: {
+              pages: {
+                '19372': {
+                  fullurl: 'https://en.wikipedia.org/wiki/Madagascar',
+                  pageprops: { wikibase_item: 'Q1019' },
+                  revisions: [
+                    {
+                      slots: {
+                        main: {
+                          '*': [
+                            '{{Infobox country',
+                            '| leader_title1 = [[List of Presidents of Madagascar|President]]',
+                            '| leader_name1 = [[Michael Randrianirina]]<ref>{{cite news|url=https://example.com}}</ref>',
+                            '| leader_title2 = [[Prime Minister of Madagascar|Prime Minister]]',
+                            '| leader_name2 = [[Mamitiana Rajaonarison]]',
+                            '| currency = [[Malagasy ariary|Ariary]]',
+                            '}}',
+                          ].join('\n'),
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          });
+        }
+        if (url.includes('en.wikipedia.org') && url.includes('Malagasy%20ariary')) {
+          return makeJsonResponse({
+            query: {
+              pages: {
+                '5001': {
+                  revisions: [
+                    {
+                      slots: {
+                        main: {
+                          '*': [
+                            '{{Infobox currency',
+                            '| issuing_authority = [[Central Bank of Madagascar|Banky Foiben\u0027i Madagasikara]]',
+                            '| issuing_authority_website = {{URL|https://www.banky-foibe.mg/}}',
+                            '}}',
+                          ].join('\n'),
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          });
+        }
+        return makeJsonResponse({}, 404);
+      })
+    );
+
+    const res = await getGovernance(
+      new NextRequest('http://localhost:3000/api/country/MDG/governance'),
+      { params: Promise.resolve({ iso3: 'MDG' }) }
+    );
+    expect(res.status).toBe(200);
+    const gov = CountryGovernanceResponseSchema.parse(await res.json());
+    expect(gov.head_of_state).toBe('Michael Randrianirina');
+    expect(gov.head_of_government).toBe('Mamitiana Rajaonarison');
+    expect(gov.central_bank).toBe('Central Bank of Madagascar');
+    expect(gov.central_bank_url).toBe('https://www.banky-foibe.mg/');
+    expect(gov.provenance.freshness_status).toBe('LIVE');
+    expect(gov.provenance.source).toContain('Wikipedia Infobox');
+  });
 });

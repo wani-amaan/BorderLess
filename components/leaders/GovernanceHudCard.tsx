@@ -71,20 +71,20 @@ export function GovernanceHudCard({
       className="pointer-events-auto w-full max-w-sm rounded-xl border border-border bg-white/96 p-4 shadow-xl backdrop-blur-md"
     >
       <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-start gap-3">
           {flagSrc && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={flagSrc}
               alt={`${country.name} flag`}
-              className="h-8 w-12 rounded border border-border object-cover shadow-2xs"
+              className="mt-0.5 h-8 w-12 shrink-0 rounded border border-border object-cover shadow-2xs"
             />
           )}
           <div className="min-w-0">
-            <h3 className="font-display truncate text-lg font-medium text-foreground">
+            <h3 className="font-display text-lg leading-tight font-medium text-foreground break-words">
               {profile?.name ?? country.name}
             </h3>
-            <p className="truncate text-xs text-muted-foreground">
+            <p className="mt-0.5 text-xs leading-snug text-muted-foreground break-words">
               {profile?.official_name ?? country.iso3}
               {profile?.capital && profile.capital !== 'N/A'
                 ? ` \u2022 ${profile.capital}`
@@ -97,7 +97,7 @@ export function GovernanceHudCard({
           type="button"
           aria-label="Close governance card"
           onClick={onClose}
-          className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          className="shrink-0 rounded-lg p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
         >
           <X className="h-4 w-4" />
         </button>
@@ -111,7 +111,7 @@ export function GovernanceHudCard({
         </div>
       ) : isError ? (
         <div className="mt-3 rounded-lg border border-amber-600/25 bg-amber-50 p-4 text-center text-xs text-amber-800">
-          Unable to load Wikidata governance details right now.
+          Unable to load governance details right now.
         </div>
       ) : (
         <div className="mt-3 space-y-2 text-xs">
@@ -119,7 +119,7 @@ export function GovernanceHudCard({
             <Crown className="mt-0.5 h-4 w-4 shrink-0 text-[#b45309]" />
             <div className="min-w-0">
               <div className="text-[11px] text-muted-foreground">Head of State</div>
-              <div className="font-medium text-foreground">
+              <div className="font-medium text-foreground break-words">
                 {gov?.head_of_state ?? 'Not listed in Wikidata'}
               </div>
             </div>
@@ -131,7 +131,7 @@ export function GovernanceHudCard({
               <div className="text-[11px] text-muted-foreground">
                 Head of Government
               </div>
-              <div className="font-medium text-foreground">
+              <div className="font-medium text-foreground break-words">
                 {gov?.head_of_government ?? 'Not listed in Wikidata'}
               </div>
             </div>
@@ -141,7 +141,7 @@ export function GovernanceHudCard({
             <Landmark className="mt-0.5 h-4 w-4 shrink-0 text-[#15803d]" />
             <div className="min-w-0">
               <div className="text-[11px] text-muted-foreground">Central Bank</div>
-              <div className="font-medium text-foreground">
+              <div className="font-medium text-foreground break-words">
                 {gov?.central_bank ?? 'Not listed in Wikidata'}
               </div>
             </div>
@@ -197,7 +197,7 @@ export function GovernanceHudCard({
             )}
           </div>
 
-          <div className="pt-1 font-mono text-[10px] text-muted-foreground">
+          <div className="pt-1 font-mono text-[10px] text-muted-foreground break-words">
             Source: {gov?.provenance.source ?? 'Wikidata SPARQL'} / World Countries &bull;{' '}
             {gov?.provenance.observation_date ?? 'N/A'} &bull;{' '}
             {gov?.provenance.freshness_status ?? 'UNAVAILABLE'}
