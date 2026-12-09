@@ -3,7 +3,6 @@
 import {
   Check,
   ChevronDown,
-  ExternalLink,
   Globe2,
   Info,
   Layers,
@@ -13,7 +12,6 @@ import {
   Plus,
   RotateCcw,
   Search,
-  Users,
   X,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
@@ -23,6 +21,7 @@ import {
   FLAT_MAP_H,
   FLAT_MAP_W,
   FlatMapFallback,
+  type ZoneHqMarker,
 } from '@/components/globe/FlatMapFallback';
 import { GovernanceHudCard } from '@/components/leaders/GovernanceHudCard';
 import { Button } from '@/components/ui/button';
@@ -72,10 +71,19 @@ function hasWebGL(): boolean {
   if (typeof window === 'undefined') return false;
   try {
     const canvas = document.createElement('canvas');
-    return Boolean(
+    const gl =
       window.WebGLRenderingContext &&
-        (canvas.getContext('webgl2') || canvas.getContext('webgl'))
-    );
+      (canvas.getContext('webgl2') || canvas.getContext('webgl'));
+    if (!gl) return false;
+    const webgl = gl as WebGLRenderingContext;
+    const ext = webgl.getExtension('WEBGL_debug_renderer_info');
+    if (ext) {
+      const renderer = String(webgl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '');
+      if (/SwiftShader|llvmpipe|Software|Mesa OffScreen/i.test(renderer)) {
+        return false;
+      }
+    }
+    return true;
   } catch {
     return false;
   }
@@ -102,6 +110,11 @@ function projectFlat(lng: number, lat: number): { x: number; y: number } {
   };
 }
 
+const BLOC_ZONES = MAP_OVERLAY_ZONES.filter((z) => z.category === 'bloc');
+const CURRENCY_ZONES = MAP_OVERLAY_ZONES.filter(
+  (z) => z.category === 'currency_zone'
+);
+
 export function GlobeWorkspace({
   mode,
   fromCurrency,
@@ -118,7 +131,7 @@ export function GlobeWorkspace({
   const { data: countriesMeta = [] } = useCountryMetaList();
 
   const [internalZoneId, setInternalZoneId] = useState<string | null>(null);
-  const activeZoneId =
+  const rawZoneId =
     highlightedZoneId !== undefined ? highlightedZoneId : internalZoneId;
   const setActiveZoneId = (nextId: string | null) => {
     if (onHighlightedZoneChange) {
@@ -128,50 +141,43 @@ export function GlobeWorkspace({
     }
   };
 
-  const activeZone = useMemo(
-    () => getMapOverlayZone(activeZoneId) ?? null,
-    [activeZoneId]
-  );
+  const showZoneControls = mode === 'leaders';
 
-  // Strict separation: Blocs & Zones only apply in Leaders & Banks mode
-  const effectiveZone = mode === 'leaders' ? activeZone : null;
+  const activeZone = useMemo(
+    () => (showZoneControls ? getMapOverlayZone(rawZoneId) ?? null : null),
+    [showZoneControls, rawZoneId]
+  );
 
   const [viewMode, setViewMode] = useState<'auto' | '3d' | '2d'>('auto');
   const [selectedIso3, setSelectedIso3] = useState<string | null>(null);
   const [leaderSearch, setLeaderSearch] = useState('');
   const [zoneMenuOpen, setZoneMenuOpen] = useState(false);
   const [zoneQuery, setZoneQuery] = useState('');
-  const [zoneCategory, setZoneCategory] = useState<'all' | 'bloc' | 'currency_zone'>('all');
-  const [membersOpen, setMembersOpen] = useState(false);
-  const [hqFocusSeq, setHqFocusSeq] = useState(0);
+  const zoneMenuRef = useRef<HTMLDivElement | null>(null);
+
   const [zoomCommand, setZoomCommand] = useState<MapZoomCommand | null>(null);
   const [zoom2D, setZoom2D] = useState<number>(() => {
-    const initialZone =
-      mode === 'leaders' ? getMapOverlayZone(highlightedZoneId ?? null) : null;
+    if (mode !== 'leaders') return 1;
+    const initialZone = getMapOverlayZone(highlightedZoneId ?? null);
     return initialZone ? initialZone.zoom2D : 1;
   });
   const [center2D, setCenter2D] = useState<{ x: number; y: number }>(() => {
-    const initialZone =
-      mode === 'leaders' ? getMapOverlayZone(highlightedZoneId ?? null) : null;
+    if (mode !== 'leaders') return DEFAULT_2D_CENTER;
+    const initialZone = getMapOverlayZone(highlightedZoneId ?? null);
     return initialZone
       ? projectFlat(initialZone.focusLng, initialZone.focusLat)
       : DEFAULT_2D_CENTER;
   });
   const [hasPanned2D, setHasPanned2D] = useState<boolean>(() => {
-    const initialZone =
-      mode === 'leaders' ? getMapOverlayZone(highlightedZoneId ?? null) : null;
+    if (mode !== 'leaders') return false;
+    const initialZone = getMapOverlayZone(highlightedZoneId ?? null);
     return Boolean(initialZone && initialZone.zoom2D > 1);
   });
-
-  const zoneDropdownRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!zoneMenuOpen) return;
     const onDocClick = (e: MouseEvent) => {
-      if (
-        zoneDropdownRef.current &&
-        !zoneDropdownRef.current.contains(e.target as Node)
-      ) {
+      if (zoneMenuRef.current && !zoneMenuRef.current.contains(e.target as Node)) {
         setZoneMenuOpen(false);
       }
     };
@@ -219,72 +225,59 @@ export function GlobeWorkspace({
       .slice(0, 6);
   }, [countriesMeta, leaderSearch]);
 
-  const filteredZones = useMemo(() => {
-    const q = zoneQuery.trim().toLowerCase();
-    return MAP_OVERLAY_ZONES.filter((z) => {
-      if (zoneCategory !== 'all' && z.category !== zoneCategory) return false;
-      if (!q) return true;
-      return (
-        z.shortName.toLowerCase().includes(q) ||
-        z.name.toLowerCase().includes(q) ||
-        z.headquarters.toLowerCase().includes(q) ||
-        z.currencyLabel.toLowerCase().includes(q) ||
-        z.mandateFocus.toLowerCase().includes(q)
-      );
-    });
-  }, [zoneQuery, zoneCategory]);
+  const normalizedZoneQuery = zoneQuery.trim().toLowerCase();
+  const filteredBlocs = useMemo(() => {
+    if (!normalizedZoneQuery) return BLOC_ZONES;
+    return BLOC_ZONES.filter(
+      (z) =>
+        z.shortName.toLowerCase().includes(normalizedZoneQuery) ||
+        z.name.toLowerCase().includes(normalizedZoneQuery) ||
+        z.headquarters.toLowerCase().includes(normalizedZoneQuery) ||
+        z.currencyLabel.toLowerCase().includes(normalizedZoneQuery)
+    );
+  }, [normalizedZoneQuery]);
 
-  const filteredBlocs = filteredZones.filter((z) => z.category === 'bloc');
-  const filteredCurrencyZones = filteredZones.filter(
-    (z) => z.category === 'currency_zone'
-  );
-
-  const totalBlocCount = MAP_OVERLAY_ZONES.filter((z) => z.category === 'bloc').length;
-  const totalCurrCount = MAP_OVERLAY_ZONES.filter((z) => z.category === 'currency_zone').length;
-
-  const effectiveMembersList = useMemo(() => {
-    if (!effectiveZone) return [];
-    const metaMap = new Map<string, CountryMetaItem>();
-    for (const c of countriesMeta) {
-      metaMap.set(c.iso3, c);
-    }
-    return effectiveZone.memberIso3s
-      .map((iso3) => {
-        const meta = metaMap.get(iso3);
-        return {
-          iso3,
-          name: meta?.name ?? iso3,
-          lat: meta?.lat ?? null,
-          lng: meta?.lng ?? null,
-        };
-      })
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [effectiveZone, countriesMeta]);
+  const filteredCurrencyZones = useMemo(() => {
+    if (!normalizedZoneQuery) return CURRENCY_ZONES;
+    return CURRENCY_ZONES.filter(
+      (z) =>
+        z.shortName.toLowerCase().includes(normalizedZoneQuery) ||
+        z.name.toLowerCase().includes(normalizedZoneQuery) ||
+        z.headquarters.toLowerCase().includes(normalizedZoneQuery) ||
+        z.currencyLabel.toLowerCase().includes(normalizedZoneQuery)
+    );
+  }, [normalizedZoneQuery]);
 
   const features = geo?.features ?? [];
 
-  const zoneFocus = useMemo(() => {
-    if (!effectiveZone) return null;
-    if (hqFocusSeq > 0 && effectiveZone.hqCoords) {
-      return {
-        id: `${effectiveZone.id}:hq:${hqFocusSeq}`,
-        lat: effectiveZone.hqCoords.lat,
-        lng: effectiveZone.hqCoords.lng,
-        altitude: 1.35,
-      };
-    }
-    return {
-      id: effectiveZone.id,
-      lat: effectiveZone.focusLat,
-      lng: effectiveZone.focusLng,
-      altitude: effectiveZone.focusAltitude,
-    };
-  }, [effectiveZone, hqFocusSeq]);
+  const zoneFocus = useMemo(
+    () =>
+      activeZone
+        ? {
+            id: activeZone.id,
+            lat: activeZone.focusLat,
+            lng: activeZone.focusLng,
+            altitude: activeZone.focusAltitude,
+          }
+        : null,
+    [activeZone]
+  );
+
+  const zoneHq: ZoneHqMarker | null = useMemo(
+    () =>
+      activeZone && activeZone.hqCoords
+        ? {
+            label: activeZone.headquarters,
+            lat: activeZone.hqCoords[0],
+            lng: activeZone.hqCoords[1],
+          }
+        : null,
+    [activeZone]
+  );
 
   const handleSelectZone = (nextId: string | null) => {
     setZoneMenuOpen(false);
-    setMembersOpen(false);
-    setHqFocusSeq(0);
+    setZoneQuery('');
     setActiveZoneId(nextId);
     const nextZone = getMapOverlayZone(nextId);
     if (nextZone) {
@@ -295,20 +288,6 @@ export function GlobeWorkspace({
       setZoom2D(1);
       setCenter2D(DEFAULT_2D_CENTER);
       setHasPanned2D(false);
-    }
-  };
-
-  const handleFocusHq = () => {
-    if (!effectiveZone?.hqCoords) return;
-    setSelectedIso3(null);
-    if (show2D) {
-      setZoom2D((z) => Math.max(z, 2.4));
-      setCenter2D(
-        projectFlat(effectiveZone.hqCoords.lng, effectiveZone.hqCoords.lat)
-      );
-      setHasPanned2D(true);
-    } else {
-      setHqFocusSeq((n) => n + 1);
     }
   };
 
@@ -323,8 +302,8 @@ export function GlobeWorkspace({
     if (zoom2D <= 1 && !hasPanned2D) {
       const target =
         selectedCountry ??
-        (effectiveZone
-          ? { lat: effectiveZone.focusLat, lng: effectiveZone.focusLng }
+        (activeZone
+          ? { lat: activeZone.focusLat, lng: activeZone.focusLng }
           : mode === 'converter'
           ? fromCountry
           : null);
@@ -354,17 +333,17 @@ export function GlobeWorkspace({
   const flatFallbackNode = (
     <FlatMapFallback
       features={features}
-      countriesMeta={countriesMeta}
       fromIso3={mode === 'converter' ? fromCountry?.iso3 ?? null : null}
       toIso3={mode === 'converter' ? toCountry?.iso3 ?? null : null}
       selectedIso3={selectedIso3}
       fromCountry={mode === 'converter' ? fromCountry : null}
       toCountry={mode === 'converter' ? toCountry : null}
-      zoneMemberIso3s={effectiveZone?.memberIso3s ?? []}
-      zoneFillColor={effectiveZone?.fillColor ?? null}
-      zoneStrokeColor={effectiveZone?.strokeColor ?? null}
-      zoneHq={effectiveZone?.hqCoords ?? null}
-      zoom={zoom2D}
+      zoneMemberIso3s={activeZone?.memberIso3s ?? []}
+      zoneFillColor={activeZone?.fillColor ?? null}
+      zoneStrokeColor={activeZone?.strokeColor ?? null}
+      zoneHq={zoneHq}
+      countriesMeta={countriesMeta}
+      zoom={mode === 'leaders' ? zoom2D : Math.max(1, zoom2D)}
       center={center2D}
       onCenterChange={(next) => {
         setHasPanned2D(true);
@@ -380,7 +359,7 @@ export function GlobeWorkspace({
       <div
         className={`surface-elevated relative flex w-full flex-col overflow-hidden rounded-xl border border-border bg-[radial-gradient(circle_at_center,#eef4f8_0%,#d7e4ee_100%)] ${
           mode === 'leaders'
-            ? 'h-[340px] min-h-[260px] max-h-[68dvh] sm:h-[460px] md:h-[560px] md:max-h-none lg:h-[620px]'
+            ? 'h-[320px] min-h-[250px] max-h-[65dvh] sm:h-[440px] md:h-[550px] md:max-h-none lg:h-[600px]'
             : 'h-[290px] min-h-[240px] max-h-[60dvh] sm:h-[420px] md:h-[460px] md:max-h-none lg:h-[540px]'
         }`}
       >
@@ -388,7 +367,7 @@ export function GlobeWorkspace({
         <div className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             {mode === 'converter' ? (
-              <div className="pointer-events-auto flex items-center gap-2 rounded-lg border border-border bg-white/95 px-2.5 py-1.5 text-xs text-foreground shadow-xs backdrop-blur-sm">
+              <div className="pointer-events-auto flex items-center gap-2 rounded-lg border border-border bg-white/95 px-3 py-1.5 text-xs text-foreground shadow-xs backdrop-blur-sm">
                 <span className="flex items-center gap-1.5 font-medium">
                   <span className="h-2 w-2 rounded-full bg-[#0F4C5C]" />
                   {fromCountry?.name ?? fromCurrency}
@@ -400,7 +379,7 @@ export function GlobeWorkspace({
                 </span>
               </div>
             ) : (
-              <div className="pointer-events-auto relative w-full sm:w-72 md:w-80">
+              <div className="pointer-events-auto relative z-40 w-full sm:w-72 md:w-80">
                 <div className="flex items-center gap-2 rounded-lg border border-border bg-white/96 px-3 py-1.5 text-xs shadow-xs focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
                   <Search className="h-3.5 w-3.5 shrink-0 text-primary" />
                   <input
@@ -423,7 +402,7 @@ export function GlobeWorkspace({
                   )}
                 </div>
                 {filteredLeaderMatches.length > 0 && (
-                  <ul className="absolute right-0 left-0 z-30 mt-1 overflow-hidden rounded-lg border border-border bg-white p-1 shadow-lg">
+                  <ul className="absolute right-0 left-0 z-40 mt-1 overflow-hidden rounded-lg border border-border bg-white p-1 shadow-lg">
                     {filteredLeaderMatches.map((c) => (
                       <li key={c.iso3}>
                         <button
@@ -451,33 +430,28 @@ export function GlobeWorkspace({
             )}
 
             <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
-              {/* Blocs & Currency Zones Selector — Leaders & Banks ONLY */}
-              {mode === 'leaders' && (
-                <div ref={zoneDropdownRef} className="relative select-none">
+              {/* Blocs & Currency Zones Selector — shown ONLY on Leaders & Banks */}
+              {showZoneControls && (
+                <div ref={zoneMenuRef} className="relative z-30">
                   <button
                     type="button"
                     data-testid="zone-selector-trigger"
-                    aria-expanded={zoneMenuOpen}
                     onClick={() => {
                       setZoneQuery('');
                       setZoneMenuOpen((open) => !open);
                     }}
-                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium shadow-xs backdrop-blur-sm transition-colors sm:min-h-0 ${
-                      effectiveZone
-                        ? 'border-primary bg-primary text-white hover:bg-primary/95'
+                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium shadow-xs backdrop-blur-sm transition-colors sm:min-h-0 sm:px-3 ${
+                      activeZone
+                        ? 'border-primary bg-primary text-white hover:bg-primary/90'
                         : 'border-border bg-white/95 text-foreground hover:bg-white'
                     }`}
-                    title="Filter & highlight Regional Blocs or Currency Zones"
+                    title="Highlight regional blocs, currency zones, and organization headquarters"
                   >
                     <Layers className="h-3.5 w-3.5 shrink-0" />
-                    <span>
-                      {effectiveZone
-                        ? `${effectiveZone.shortName} (${effectiveZone.memberIso3s.length})`
-                        : 'Blocs & Zones'}
-                    </span>
+                    <span>{activeZone ? activeZone.shortName : 'Blocs & Zones'}</span>
                     <ChevronDown
-                      className={`h-3 w-3 shrink-0 transition-transform duration-150 ${
-                        zoneMenuOpen ? 'rotate-180 opacity-100' : 'opacity-80'
+                      className={`h-3 w-3 shrink-0 opacity-80 transition-transform ${
+                        zoneMenuOpen ? 'rotate-180' : ''
                       }`}
                     />
                   </button>
@@ -485,196 +459,138 @@ export function GlobeWorkspace({
                   {zoneMenuOpen && (
                     <div
                       data-testid="zone-selector-menu"
-                      className="absolute right-0 z-40 mt-1.5 flex w-[min(92vw,24rem)] flex-col overflow-hidden rounded-xl border border-border bg-white text-xs text-foreground shadow-2xl select-none"
+                      className="absolute left-0 max-w-[calc(100vw-2rem)] sm:right-0 sm:left-auto z-30 mt-1.5 w-72 max-w-[88vw] overflow-hidden rounded-xl border border-border bg-white text-xs shadow-xl sm:w-80"
                     >
-                      {/* Pinned search + filter header */}
-                      <div className="border-b border-border bg-[#faf9f6] p-2.5">
-                        <div className="flex items-center gap-2 rounded-lg border border-input bg-white px-2.5 py-1.5 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
-                          <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                          <input
-                            type="text"
-                            data-testid="zone-search-input"
-                            value={zoneQuery}
-                            onChange={(e) => setZoneQuery(e.target.value)}
-                            placeholder="Search bloc, currency zone, HQ..."
-                            aria-label="Search regional blocs and currency zones"
-                            className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
-                          />
-                          {zoneQuery && (
-                            <button
-                              type="button"
-                              aria-label="Clear bloc filter"
-                              onClick={() => setZoneQuery('')}
-                              className="rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                            >
-                              <X className="h-3 w-3" />
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="mt-2 flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1">
-                            {(
-                              [
-                                { id: 'all', label: `All (${totalBlocCount + totalCurrCount})` },
-                                { id: 'bloc', label: `Blocs (${totalBlocCount})` },
-                                { id: 'currency_zone', label: `Currency (${totalCurrCount})` },
-                              ] as const
-                            ).map((cat) => (
-                              <button
-                                key={cat.id}
-                                type="button"
-                                onClick={() => setZoneCategory(cat.id)}
-                                className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
-                                  zoneCategory === cat.id
-                                    ? 'bg-primary text-white'
-                                    : 'bg-white text-muted-foreground ring-1 ring-border/70 hover:text-foreground'
-                                }`}
-                              >
-                                {cat.label}
-                              </button>
-                            ))}
-                          </div>
-
-                          {effectiveZone && (
-                            <button
-                              type="button"
-                              data-testid="zone-option-clear"
-                              onClick={() => handleSelectZone(null)}
-                              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-destructive transition-colors hover:bg-rose-50"
-                            >
-                              <X className="h-3 w-3" />
-                              Clear
-                            </button>
-                          )}
-                        </div>
+                      <div className="flex items-center gap-2 border-b border-border bg-[#faf9f6] px-3 py-2">
+                        <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        <input
+                          type="text"
+                          autoFocus
+                          value={zoneQuery}
+                          onChange={(e) => setZoneQuery(e.target.value)}
+                          placeholder="Search blocs, HQ, or currency zones..."
+                          aria-label="Search regional blocs and currency zones"
+                          className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+                        />
+                        {zoneQuery && (
+                          <button
+                            type="button"
+                            aria-label="Clear filter"
+                            onClick={() => setZoneQuery('')}
+                            className="rounded p-0.5 text-muted-foreground hover:text-foreground"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        )}
                       </div>
 
-                      {/* Scrollable clean grouped list */}
-                      <div className="max-h-[min(22rem,55dvh)] overflow-y-auto overscroll-contain p-1.5">
-                        {filteredBlocs.length === 0 && filteredCurrencyZones.length === 0 ? (
-                          <div className="px-3 py-6 text-center text-xs text-muted-foreground">
-                            No regional blocs or currency zones matched &ldquo;{zoneQuery}&rdquo;.
-                          </div>
-                        ) : (
-                          <>
-                            {filteredBlocs.length > 0 && (
-                              <div>
-                                <div className="px-2.5 pt-1 pb-1.5 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-                                  Regional Blocs
-                                </div>
-                                <div className="space-y-0.5">
-                                  {filteredBlocs.map((zone) => {
-                                    const selected = effectiveZone?.id === zone.id;
-                                    return (
-                                      <button
-                                        key={zone.id}
-                                        type="button"
-                                        data-testid={`zone-option-${zone.id}`}
-                                        onClick={() =>
-                                          handleSelectZone(selected ? null : zone.id)
-                                        }
-                                        className={`flex w-full items-start justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
-                                          selected
-                                            ? 'bg-[#e6eef1] text-primary'
-                                            : 'text-foreground hover:bg-[#f6f4ee]'
-                                        }`}
-                                      >
-                                        <span
-                                          className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${zone.swatchClass}`}
-                                        />
-                                        <div className="min-w-0 flex-1">
-                                          <div className="flex items-center justify-between gap-2">
-                                            <span className="truncate font-medium">
-                                              <span className="font-semibold">
-                                                {zone.shortName}
-                                              </span>
-                                              <span className="text-muted-foreground">
-                                                {' '}
-                                                &middot; {zone.name}
-                                              </span>
-                                            </span>
-                                            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
-                                              {zone.memberIso3s.length} states
-                                            </span>
-                                          </div>
-                                          <div className="mt-0.5 truncate text-[10px] text-muted-foreground">
-                                            {zone.hqCoords
-                                              ? `HQ: ${zone.hqCoords.city}`
-                                              : zone.headquarters}{' '}
-                                            &bull; Est. {zone.foundedYear} &bull;{' '}
-                                            {zone.currencyLabel}
-                                          </div>
-                                        </div>
-                                        {selected && (
-                                          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-                                        )}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            )}
+                      <div className="max-h-[min(19rem,52dvh)] overflow-y-auto overscroll-contain p-1.5">
+                        {activeZone && (
+                          <button
+                            type="button"
+                            data-testid="zone-option-clear"
+                            onClick={() => handleSelectZone(null)}
+                            className="mb-1.5 flex w-full items-center justify-between border-b border-border/80 px-2.5 pt-1 pb-2 text-left font-medium text-destructive transition-colors hover:bg-red-50/70"
+                          >
+                            <span>Clear Map Highlight</span>
+                            <X className="h-3.5 w-3.5 shrink-0" />
+                          </button>
+                        )}
 
-                            {filteredCurrencyZones.length > 0 && (
-                              <div className={filteredBlocs.length > 0 ? 'mt-2 border-t border-border/80 pt-1.5' : ''}>
-                                <div className="px-2.5 pt-1 pb-1.5 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-                                  Currency &amp; Monetary Zones
-                                </div>
-                                <div className="space-y-0.5">
-                                  {filteredCurrencyZones.map((zone) => {
-                                    const selected = effectiveZone?.id === zone.id;
-                                    return (
-                                      <button
-                                        key={zone.id}
-                                        type="button"
-                                        data-testid={`zone-option-${zone.id}`}
-                                        onClick={() =>
-                                          handleSelectZone(selected ? null : zone.id)
-                                        }
-                                        className={`flex w-full items-start justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
-                                          selected
-                                            ? 'bg-[#e6eef1] text-primary'
-                                            : 'text-foreground hover:bg-[#f6f4ee]'
-                                        }`}
-                                      >
-                                        <span
-                                          className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${zone.swatchClass}`}
-                                        />
-                                        <div className="min-w-0 flex-1">
-                                          <div className="flex items-center justify-between gap-2">
-                                            <span className="truncate font-medium">
-                                              <span className="font-semibold">
-                                                {zone.shortName}
-                                              </span>
-                                              <span className="text-muted-foreground">
-                                                {' '}
-                                                &middot; {zone.name}
-                                              </span>
-                                            </span>
-                                            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
-                                              {zone.memberIso3s.length} states
-                                            </span>
-                                          </div>
-                                          <div className="mt-0.5 truncate text-[10px] text-muted-foreground">
-                                            {zone.hqCoords
-                                              ? `HQ: ${zone.hqCoords.city}`
-                                              : zone.headquarters}{' '}
-                                            &bull; Est. {zone.foundedYear} &bull;{' '}
-                                            {zone.currencyLabel}
-                                          </div>
-                                        </div>
-                                        {selected && (
-                                          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-                                        )}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            )}
+                        {filteredBlocs.length > 0 && (
+                          <>
+                            <div className="px-2.5 pt-1 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                              Regional Blocs ({filteredBlocs.length})
+                            </div>
+                            {filteredBlocs.map((zone) => {
+                              const selected = activeZone?.id === zone.id;
+                              return (
+                                <button
+                                  key={zone.id}
+                                  type="button"
+                                  data-testid={`zone-option-${zone.id}`}
+                                  onClick={() =>
+                                    handleSelectZone(selected ? null : zone.id)
+                                  }
+                                  className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left transition-colors ${
+                                    selected
+                                      ? 'bg-accent font-medium text-primary'
+                                      : 'text-foreground hover:bg-[#f6f4ee]'
+                                  }`}
+                                >
+                                  <span className="flex min-w-0 flex-1 items-center gap-2">
+                                    <span
+                                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${zone.swatchClass}`}
+                                    />
+                                    <span className="min-w-0 flex-1 truncate">
+                                      <span className="font-semibold">{zone.shortName}</span>
+                                      <span className="ml-1.5 text-[11px] text-muted-foreground">
+                                        {zone.name}
+                                      </span>
+                                    </span>
+                                  </span>
+                                  <span className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
+                                    <span>{zone.memberIso3s.length}</span>
+                                    {selected && (
+                                      <Check className="h-3.5 w-3.5 text-primary" />
+                                    )}
+                                  </span>
+                                </button>
+                              );
+                            })}
                           </>
                         )}
+
+                        {filteredCurrencyZones.length > 0 && (
+                          <>
+                            <div className="mt-1.5 border-t border-border/80 px-2.5 pt-2 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                              Currency Zones ({filteredCurrencyZones.length})
+                            </div>
+                            {filteredCurrencyZones.map((zone) => {
+                              const selected = activeZone?.id === zone.id;
+                              return (
+                                <button
+                                  key={zone.id}
+                                  type="button"
+                                  data-testid={`zone-option-${zone.id}`}
+                                  onClick={() =>
+                                    handleSelectZone(selected ? null : zone.id)
+                                  }
+                                  className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left transition-colors ${
+                                    selected
+                                      ? 'bg-accent font-medium text-primary'
+                                      : 'text-foreground hover:bg-[#f6f4ee]'
+                                  }`}
+                                >
+                                  <span className="flex min-w-0 flex-1 items-center gap-2">
+                                    <span
+                                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${zone.swatchClass}`}
+                                    />
+                                    <span className="min-w-0 flex-1 truncate">
+                                      <span className="font-semibold">{zone.shortName}</span>
+                                      <span className="ml-1.5 text-[11px] text-muted-foreground">
+                                        {zone.currencyLabel}
+                                      </span>
+                                    </span>
+                                  </span>
+                                  <span className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
+                                    <span>{zone.memberIso3s.length}</span>
+                                    {selected && (
+                                      <Check className="h-3.5 w-3.5 text-primary" />
+                                    )}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </>
+                        )}
+
+                        {filteredBlocs.length === 0 &&
+                          filteredCurrencyZones.length === 0 && (
+                            <div className="px-3 py-4 text-center text-xs text-muted-foreground">
+                              No blocs or currency zones match &ldquo;{zoneQuery}&rdquo;.
+                            </div>
+                          )}
                       </div>
                     </div>
                   )}
@@ -733,120 +649,33 @@ export function GlobeWorkspace({
             </div>
           </div>
 
-          {/* Active Bloc / Zone Info Banner + HQ Focus + Member Country Chips (Leaders & Banks ONLY) */}
-          {effectiveZone && (
+          {/* Active Zone Legend Strip — visible ONLY on Leaders & Banks when a group is selected */}
+          {showZoneControls && activeZone && (
             <div
               data-testid="active-zone-banner"
-              className="pointer-events-auto flex max-w-2xl flex-col gap-1.5 self-start rounded-xl border border-border bg-white/96 px-3 py-2 text-[11px] text-foreground shadow-md backdrop-blur-sm"
+              className="pointer-events-auto inline-flex max-w-full flex-wrap items-center gap-x-2.5 gap-y-1 self-start rounded-lg border border-border bg-white/96 px-3 py-1.5 text-[11px] text-foreground shadow-xs backdrop-blur-sm"
             >
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span
-                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${effectiveZone.swatchClass}`}
-                  />
-                  <span className="font-semibold text-foreground">
-                    {effectiveZone.name}
-                  </span>
-                  <span className="rounded bg-[#f6f4ee] px-1.5 py-0.5 font-mono text-[10px] font-medium text-primary">
-                    Est. {effectiveZone.foundedYear}
-                  </span>
-                  <span className="font-mono text-[10px] text-muted-foreground">
-                    {effectiveZone.memberIso3s.length} states
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    data-testid="toggle-zone-members"
-                    onClick={() => setMembersOpen((v) => !v)}
-                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition-colors ${
-                      membersOpen
-                        ? 'border-primary bg-primary text-white'
-                        : 'border-border bg-[#f8f6f1] text-foreground hover:border-primary/40 hover:bg-white'
-                    }`}
-                  >
-                    <Users className="h-3 w-3" />
-                    <span>Members ({effectiveMembersList.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="clear-zone-highlight"
-                    aria-label="Clear bloc or currency zone highlight"
-                    onClick={() => handleSelectZone(null)}
-                    className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] text-muted-foreground">
-                {effectiveZone.hqCoords ? (
-                  <button
-                    type="button"
-                    data-testid="active-zone-hq-badge"
-                    onClick={handleFocusHq}
-                    className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-50 px-1.5 py-0.5 font-medium text-amber-900 transition-colors hover:bg-amber-100"
-                    title="Focus map on organization headquarters"
-                  >
-                    <MapPin className="h-2.5 w-2.5 text-amber-700" />
-                    <span>
-                      {'\u2605'} {effectiveZone.hqCoords.label}
-                    </span>
-                  </button>
-                ) : (
-                  <span>HQ: {effectiveZone.headquarters}</span>
-                )}
-                <span>&bull;</span>
-                <span>{effectiveZone.mandateFocus}</span>
-                <span>&bull;</span>
-                <span className="font-mono text-foreground/80">
-                  {effectiveZone.currencyLabel}
-                </span>
-                {effectiveZone.officialUrl && (
-                  <>
-                    <span>&bull;</span>
-                    <a
-                      href={effectiveZone.officialUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-0.5 font-medium text-primary hover:underline"
-                    >
-                      Portal
-                      <ExternalLink className="h-2.5 w-2.5" />
-                    </a>
-                  </>
-                )}
-              </div>
-
-              {membersOpen && (
-                <div
-                  data-testid="active-zone-members-panel"
-                  className="mt-1 flex max-h-28 flex-wrap gap-1 overflow-y-auto border-t border-border/80 pt-1.5"
-                >
-                  {effectiveMembersList.map((m) => (
-                    <button
-                      key={m.iso3}
-                      type="button"
-                      onClick={() => {
-                        setSelectedIso3(m.iso3);
-                        if (show2D && m.lat !== null && m.lng !== null) {
-                          setCenter2D(projectFlat(m.lng, m.lat));
-                          setHasPanned2D(true);
-                        }
-                      }}
-                      className={`rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
-                        selectedIso3 === m.iso3
-                          ? 'border-primary bg-primary text-white'
-                          : 'border-border bg-[#f8f6f1] text-foreground hover:border-primary/40 hover:bg-white'
-                      }`}
-                    >
-                      {m.name}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <span
+                className={`h-2.5 w-2.5 shrink-0 rounded-full ${activeZone.swatchClass}`}
+              />
+              <span className="font-semibold">{activeZone.name}</span>
+              <span className="font-mono text-muted-foreground">
+                {activeZone.memberIso3s.length} states &bull; Est. {activeZone.foundedYear} &bull;{' '}
+                {activeZone.currencyLabel}
+              </span>
+              <span className="inline-flex items-center gap-1 font-medium text-[#9A3412]">
+                <MapPin className="h-3 w-3 shrink-0" />
+                HQ: {activeZone.headquarters}
+              </span>
+              <button
+                type="button"
+                data-testid="clear-zone-highlight"
+                aria-label="Clear bloc or currency zone highlight"
+                onClick={() => handleSelectZone(null)}
+                className="ml-0.5 rounded p-0.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              >
+                <X className="h-3 w-3" />
+              </button>
             </div>
           )}
         </div>
@@ -864,7 +693,6 @@ export function GlobeWorkspace({
             <GlobeErrorBoundary fallback={flatFallbackNode}>
               <EarthCanvas
                 features={features}
-                countriesMeta={countriesMeta}
                 fromIso3={mode === 'converter' ? fromCountry?.iso3 ?? null : null}
                 toIso3={mode === 'converter' ? toCountry?.iso3 ?? null : null}
                 selectedIso3={selectedIso3}
@@ -872,17 +700,14 @@ export function GlobeWorkspace({
                 toCountry={mode === 'converter' ? toCountry : null}
                 focusCountry={
                   selectedCountry ??
-                  (effectiveZone
-                    ? null
-                    : mode === 'converter'
-                    ? fromCountry
-                    : null)
+                  (activeZone ? null : mode === 'converter' ? fromCountry : null)
                 }
-                zoneMemberIso3s={effectiveZone?.memberIso3s ?? []}
-                zoneFillColor={effectiveZone?.fillColor ?? null}
-                zoneStrokeColor={effectiveZone?.strokeColor ?? null}
-                zoneHq={effectiveZone?.hqCoords ?? null}
-                zoneFocus={zoneFocus}
+                zoneMemberIso3s={activeZone?.memberIso3s ?? []}
+                zoneFillColor={activeZone?.fillColor ?? null}
+                zoneStrokeColor={activeZone?.strokeColor ?? null}
+                zoneFocus={showZoneControls ? zoneFocus : null}
+                zoneHq={zoneHq}
+                countriesMeta={countriesMeta}
                 zoomCommand={zoomCommand}
                 onSelectIso3={setSelectedIso3}
               />
@@ -891,7 +716,7 @@ export function GlobeWorkspace({
         </div>
       </div>
 
-      {/* Mode 1: Converter Action Bar */}
+      {/* Mode 1: Converter Action Bar (docks below map on mobile, overlays bottom on md+) */}
       {mode === 'converter' && selectedCountry && (
         <div
           data-testid="globe-country-action-bar"
@@ -916,7 +741,7 @@ export function GlobeWorkspace({
                   onSetFromCurrency(selectedCountry.currency_code);
                 }
               }}
-              className="h-8 px-2.5 text-xs sm:h-7"
+              className="h-7 px-2.5 text-xs"
             >
               Set as From
             </Button>
@@ -929,7 +754,7 @@ export function GlobeWorkspace({
                   onSetToCurrency(selectedCountry.currency_code);
                 }
               }}
-              className="h-8 px-2.5 text-xs sm:h-7"
+              className="h-7 px-2.5 text-xs"
             >
               Set as To
             </Button>
@@ -937,7 +762,7 @@ export function GlobeWorkspace({
               size="sm"
               variant="default"
               onClick={() => onOpenCountryInfo(selectedCountry.iso3)}
-              className="h-8 gap-1 px-2.5 text-xs sm:h-7"
+              className="h-7 gap-1 px-2.5 text-xs"
             >
               <Info className="h-3.5 w-3.5" />
               View Country Info
@@ -946,7 +771,7 @@ export function GlobeWorkspace({
               type="button"
               aria-label="Close selected country bar"
               onClick={() => setSelectedIso3(null)}
-              className="ml-1 rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground sm:p-1"
+              className="ml-1 rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -954,9 +779,15 @@ export function GlobeWorkspace({
         </div>
       )}
 
-      {/* Mode 2: Leaders & Banks HUD Card */}
+      {/* Mode 2: Leaders & Banks HUD Card (docks cleanly below map on mobile, overlays bottom-right on md+) */}
       {mode === 'leaders' && (
-        <div className="z-20 flex items-end justify-between gap-3 md:pointer-events-none md:absolute md:right-3 md:bottom-3 md:left-auto">
+        <div
+          className={
+            selectedCountry
+              ? 'fixed inset-x-3 bottom-2 z-50 flex justify-center md:pointer-events-none md:absolute md:inset-x-auto md:right-3 md:bottom-3 md:left-auto md:z-20 md:justify-end'
+              : 'z-20 flex items-end justify-between gap-3 md:pointer-events-none md:absolute md:right-3 md:bottom-3 md:left-auto'
+          }
+        >
           {selectedCountry ? (
             <GovernanceHudCard
               country={selectedCountry}
@@ -965,8 +796,7 @@ export function GlobeWorkspace({
             />
           ) : (
             <div className="pointer-events-auto rounded-lg border border-border bg-white/95 px-3.5 py-2 text-xs text-foreground shadow-sm">
-              Click any country or select a group above to explore member nations,
-              organization headquarters, leaders, and central banks.
+              Click any country, search above, or select a bloc / currency zone to highlight members, country names &amp; HQ.
             </div>
           )}
         </div>

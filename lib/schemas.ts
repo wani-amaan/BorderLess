@@ -209,15 +209,6 @@ export const OfficialLinkSchema = z.object({
 
 export type OfficialLinkItem = z.infer<typeof OfficialLinkSchema>;
 
-export const HqCoordsSchema = z.object({
-  city: z.string(),
-  label: z.string(),
-  lat: z.number(),
-  lng: z.number(),
-});
-
-export type HqCoords = z.infer<typeof HqCoordsSchema>;
-
 export const PowerSummarySchema = z.object({
   iso3: Iso3Schema,
   name: z.string(),
@@ -247,9 +238,9 @@ export const BlocSummarySchema = z.object({
   name: z.string(),
   short_name: z.string(),
   headquarters: z.string(),
+  hq_coords: z.tuple([z.number(), z.number()]).nullable().optional(),
   founded_year: z.number().int().optional(),
   mandate_focus: z.string().optional(),
-  hq_coords: HqCoordsSchema.nullable().optional(),
   summary: z.string(),
   primary_currency: z.string().nullable(),
   primary_rate_per_usd: z.string().nullable(),
@@ -273,29 +264,6 @@ export const BlocSummarySchema = z.object({
 
 export type BlocSummary = z.infer<typeof BlocSummarySchema>;
 
-export const CurrencyZoneSummarySchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  short_name: z.string(),
-  headquarters: z.string(),
-  founded_year: z.number().int(),
-  mandate_focus: z.string(),
-  hq_coords: HqCoordsSchema.nullable(),
-  currency_label: z.string(),
-  description: z.string(),
-  swatch_class: z.string(),
-  member_iso3s: z.array(z.string()),
-  member_currencies: z.array(
-    z.object({
-      code: z.string(),
-      rate_per_usd: z.string().nullable(),
-    })
-  ),
-  official_links: z.array(OfficialLinkSchema),
-});
-
-export type CurrencyZoneSummary = z.infer<typeof CurrencyZoneSummarySchema>;
-
 export const GlobalInstitutionSummarySchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -311,7 +279,6 @@ export type GlobalInstitutionSummary = z.infer<typeof GlobalInstitutionSummarySc
 export const InstitutionsDashboardResponseSchema = z.object({
   powers: z.array(PowerSummarySchema),
   blocs: z.array(BlocSummarySchema),
-  currency_zones: z.array(CurrencyZoneSummarySchema).optional(),
   global_institutions: z.array(GlobalInstitutionSummarySchema),
   fx_source: z.string(),
   provenance: ProvenanceSchema,

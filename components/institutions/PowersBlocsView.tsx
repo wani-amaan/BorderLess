@@ -4,7 +4,6 @@ import {
   ArrowRightLeft,
   BarChart3,
   Building2,
-  Calendar,
   ExternalLink,
   Globe2,
   Landmark,
@@ -14,9 +13,9 @@ import {
   Search,
   ShieldCheck,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { CURRENCY_ZONE_RECORDS } from '@/lib/data/officialSources';
+import { MAP_OVERLAY_ZONES } from '@/lib/data/officialSources';
 import {
   useCountryMetaList,
   useInstitutionsDashboard,
@@ -29,6 +28,10 @@ interface PowersBlocsViewProps {
 }
 
 type FocusSection = 'all' | 'powers' | 'blocs' | 'global';
+
+const CURRENCY_ZONES = MAP_OVERLAY_ZONES.filter(
+  (z) => z.category === 'currency_zone'
+);
 
 function formatCompactUsd(val: number | null): string {
   if (val === null || !Number.isFinite(val)) return 'N/A';
@@ -55,14 +58,17 @@ export function PowersBlocsView({
   const { data: countriesMeta = [] } = useCountryMetaList();
   const [section, setSection] = useState<FocusSection>('all');
   const [query, setQuery] = useState('');
+  const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
 
-  const isoToName = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const c of countriesMeta) {
-      map.set(c.iso3, c.name);
-    }
-    return map;
-  }, [countriesMeta]);
+  const countryNameByIso = new Map<string, string>();
+  for (const c of countriesMeta) {
+    countryNameByIso.set(c.iso3, c.name);
+  }
+  const getCountryName = (iso3: string) => countryNameByIso.get(iso3) ?? iso3;
+
+  const toggleExpand = (id: string) => {
+    setExpandedCards((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const normalizedQuery = query.trim().toLowerCase();
 
@@ -90,13 +96,13 @@ export function PowersBlocsView({
           b.member_iso3s.some(
             (m) =>
               m.toLowerCase().includes(normalizedQuery) ||
-              (isoToName.get(m) ?? '').toLowerCase().includes(normalizedQuery)
+              getCountryName(m).toLowerCase().includes(normalizedQuery)
           )
       )
     : blocs;
 
   const filteredCurrencyZones = normalizedQuery
-    ? CURRENCY_ZONE_RECORDS.filter(
+    ? CURRENCY_ZONES.filter(
         (z) =>
           z.name.toLowerCase().includes(normalizedQuery) ||
           z.shortName.toLowerCase().includes(normalizedQuery) ||
@@ -107,10 +113,10 @@ export function PowersBlocsView({
           z.memberIso3s.some(
             (m) =>
               m.toLowerCase().includes(normalizedQuery) ||
-              (isoToName.get(m) ?? '').toLowerCase().includes(normalizedQuery)
+              getCountryName(m).toLowerCase().includes(normalizedQuery)
           )
       )
-    : CURRENCY_ZONE_RECORDS;
+    : CURRENCY_ZONES;
 
   const globalInstitutions = data?.global_institutions ?? [];
   const filteredGlobal = normalizedQuery
@@ -136,10 +142,10 @@ export function PowersBlocsView({
               <span>Multi-Source Sovereign &amp; Multilateral Directory</span>
             </div>
             <h1 className="font-display mt-1 text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
-              Major Powers, Regional Blocs &amp; Currency Zones
+              Major Powers, Regional Blocs &amp; Global Institutions
             </h1>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              Live macro indicators and spot FX backed by World Bank Open Data, IMF DataMapper, ExchangeRate-API, Frankfurter (ECB), and Wikidata &mdash; paired with verified portals and interactive Leaders &amp; Banks map overlays.
+              Live macro indicators and spot FX backed by World Bank Open Data, IMF DataMapper, ExchangeRate-API, Frankfurter (ECB), and Wikidata &mdash; paired with verified direct portals and Leaders &amp; Banks map overlays.
             </p>
           </div>
 
@@ -165,7 +171,7 @@ export function PowersBlocsView({
               [
                 { id: 'all', label: 'All Views' },
                 { id: 'powers', label: 'Major Powers' },
-                { id: 'blocs', label: `Regional Blocs & Currency (${blocs.length + CURRENCY_ZONE_RECORDS.length})` },
+                { id: 'blocs', label: 'Regional Blocs & Currency Zones' },
                 { id: 'global', label: 'UN, ICJ & Global Bodies' },
               ] as const
             ).map((item) => {
@@ -175,7 +181,7 @@ export function PowersBlocsView({
                   key={item.id}
                   type="button"
                   onClick={() => setSection(item.id)}
-                  className={`min-h-[36px] rounded-md border px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-0 ${
+                  className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
                     active
                       ? 'border-primary bg-primary text-white'
                       : 'border-border bg-[#f8f6f1] text-foreground hover:border-primary/40 hover:bg-white'
@@ -193,8 +199,8 @@ export function PowersBlocsView({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter India, EU, NATO, OPEC, Eurozone, USD, UN..."
-              className="h-9 w-full rounded-md border border-border bg-[#f8f6f1] pr-3 pl-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:bg-white focus:outline-none sm:h-8"
+              placeholder="Filter EU, NATO, Mercosur, SCO, Eurozone, USD..."
+              className="h-8 w-full rounded-md border border-border bg-[#f8f6f1] pr-3 pl-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:bg-white focus:outline-none"
             />
           </div>
         </div>
@@ -249,7 +255,7 @@ export function PowersBlocsView({
                     <div
                       key={power.iso3}
                       data-testid={`power-card-${power.iso3}`}
-                      className="flex flex-col justify-between rounded-xl border border-border bg-white p-4 shadow-2xs sm:p-5"
+                      className="flex flex-col justify-between rounded-xl border border-border bg-white p-4 shadow-2xs"
                     >
                       <div className="space-y-3">
                         <div className="flex items-start justify-between gap-3 border-b border-border/80 pb-3">
@@ -403,8 +409,8 @@ export function PowersBlocsView({
                       Regional &amp; Geopolitical Blocs ({filteredBlocs.length})
                     </h2>
                   </div>
-                  <span className="text-[11px] text-muted-foreground">
-                    Highlight any bloc to view all member names &amp; HQ marker on Leaders &amp; Banks map
+                  <span className="text-xs text-muted-foreground">
+                    Highlighting opens directly on Leaders &amp; Banks map with member names &amp; HQ
                   </span>
                 </div>
 
@@ -414,277 +420,281 @@ export function PowersBlocsView({
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    {filteredBlocs.map((bloc) => (
-                      <div
-                        key={bloc.id}
-                        data-testid={`bloc-card-${bloc.id}`}
-                        className="flex flex-col justify-between rounded-xl border border-border bg-white p-4 shadow-2xs sm:p-5"
-                      >
-                        <div className="space-y-3">
-                          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/80 pb-3">
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="rounded-md border border-primary/25 bg-accent px-2 py-0.5 font-mono text-xs font-semibold text-primary">
-                                  {bloc.short_name}
-                                </span>
-                                <h3 className="font-display text-lg font-medium text-foreground">
-                                  {bloc.name}
-                                </h3>
-                              </div>
-                              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                                <span className="inline-flex items-center gap-1">
-                                  <MapPin className="h-3 w-3 text-amber-600" />
-                                  HQ: {bloc.headquarters}
-                                </span>
-                                {bloc.founded_year && (
-                                  <span className="inline-flex items-center gap-1 font-mono">
-                                    <Calendar className="h-3 w-3 text-primary" />
-                                    Est. {bloc.founded_year}
+                    {filteredBlocs.map((bloc) => {
+                      const isExpanded = Boolean(expandedCards[bloc.id]);
+                      const visibleMembers = isExpanded
+                        ? bloc.member_iso3s
+                        : bloc.member_iso3s.slice(0, 10);
+
+                      return (
+                        <div
+                          key={bloc.id}
+                          data-testid={`bloc-card-${bloc.id}`}
+                          className="flex flex-col justify-between rounded-xl border border-border bg-white p-4 shadow-2xs"
+                        >
+                          <div className="space-y-3">
+                            <div className="flex items-start justify-between gap-3 border-b border-border/80 pb-3">
+                              <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="rounded-md border border-primary/25 bg-accent px-2 py-0.5 font-mono text-xs font-semibold text-primary">
+                                    {bloc.short_name}
                                   </span>
-                                )}
-                                <span className="font-mono font-medium text-foreground">
-                                  {bloc.member_iso3s.length} states
-                                </span>
-                              </div>
-                            </div>
-
-                            {bloc.primary_currency && bloc.primary_rate_per_usd && (
-                              <div className="shrink-0 text-right font-mono text-xs font-semibold text-primary">
-                                1 USD = {Number(bloc.primary_rate_per_usd).toFixed(4)}{' '}
-                                {bloc.primary_currency}
-                              </div>
-                            )}
-                          </div>
-
-                          {bloc.mandate_focus && (
-                            <div className="inline-block rounded-md border border-border/80 bg-[#f8f6f1] px-2.5 py-0.5 text-[11px] font-medium text-primary">
-                              {bloc.mandate_focus}
-                            </div>
-                          )}
-
-                          <p className="text-xs leading-relaxed text-muted-foreground">
-                            {bloc.summary}
-                          </p>
-
-                          {bloc.macro_aggregate && (
-                            <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-                              <div className="rounded-lg border border-border/80 bg-[#f8f6f1] p-2">
-                                <div className="text-[10px] text-muted-foreground">
-                                  Aggregate GDP ({bloc.macro_aggregate.gdp_usd.year ?? 'N/A'})
+                                  <h3 className="font-display text-lg font-medium text-foreground">
+                                    {bloc.name}
+                                  </h3>
                                 </div>
-                                <div className="font-mono font-semibold text-foreground tabular-nums">
-                                  {formatCompactUsd(bloc.macro_aggregate.gdp_usd.value)}
-                                </div>
-                              </div>
-                              <div className="rounded-lg border border-border/80 bg-[#f8f6f1] p-2">
-                                <div className="text-[10px] text-muted-foreground">
-                                  GDP / Capita
-                                </div>
-                                <div className="font-mono font-semibold text-foreground tabular-nums">
-                                  {formatCompactUsd(bloc.macro_aggregate.gdp_per_capita_usd.value)}
-                                </div>
-                              </div>
-                              <div className="rounded-lg border border-border/80 bg-[#f8f6f1] p-2">
-                                <div className="text-[10px] text-muted-foreground">
-                                  Inflation
-                                </div>
-                                <div className="font-mono font-semibold text-foreground tabular-nums">
-                                  {bloc.macro_aggregate.inflation_pct.value !== null
-                                    ? `${bloc.macro_aggregate.inflation_pct.value.toFixed(2)}%`
-                                    : 'N/A'}
-                                </div>
-                              </div>
-                              <div className="rounded-lg border border-border/80 bg-[#f8f6f1] p-2">
-                                <div className="text-[10px] text-muted-foreground">
-                                  Population
-                                </div>
-                                <div className="font-mono font-semibold text-foreground tabular-nums">
-                                  {formatCompactCount(bloc.macro_aggregate.population.value)}
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                          <div>
-                            <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">
-                              Member Currencies vs USD (Click to Convert)
-                            </div>
-                            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                              {bloc.member_currencies.slice(0, 6).map((c) => (
-                                <button
-                                  key={c.code}
-                                  type="button"
-                                  onClick={() => onConvertCurrency(c.code)}
-                                  className="flex items-center justify-between rounded-md border border-border bg-[#f8f6f1] px-2 py-1 text-left font-mono text-[11px] transition-colors hover:border-primary/40 hover:bg-accent"
-                                >
-                                  <span className="font-semibold text-foreground">{c.code}</span>
-                                  <span className="text-muted-foreground tabular-nums">
-                                    {c.rate_per_usd ? Number(c.rate_per_usd).toFixed(2) : 'N/A'}
+                                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+                                  <span className="inline-flex items-center gap-1 font-medium text-[#9A3412]">
+                                    <MapPin className="h-3 w-3 shrink-0" />
+                                    HQ: {bloc.headquarters}
                                   </span>
-                                </button>
-                              ))}
-                            </div>
-                          </div>
+                                  <span>&bull;</span>
+                                  <span>{bloc.member_iso3s.length} member states</span>
+                                  {bloc.founded_year && (
+                                    <>
+                                      <span>&bull;</span>
+                                      <span>Founded {bloc.founded_year}</span>
+                                    </>
+                                  )}
+                                </p>
+                              </div>
 
-                          <div>
-                            <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">
-                              Member States (Click for 10Y Macro)
-                            </div>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {bloc.member_iso3s.slice(0, 10).map((iso) => (
-                                <button
-                                  key={iso}
-                                  type="button"
-                                  onClick={() => onOpenCountryInfo(iso)}
-                                  className="rounded-md border border-border bg-white px-2 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-primary"
-                                >
-                                  {isoToName.get(iso) ?? iso}
-                                </button>
-                              ))}
-                              {bloc.member_iso3s.length > 10 && (
-                                <span className="px-1 font-mono text-[11px] text-muted-foreground">
-                                  +{bloc.member_iso3s.length - 10} more on map
-                                </span>
+                              {bloc.primary_currency && bloc.primary_rate_per_usd && (
+                                <div className="shrink-0 text-right font-mono text-xs font-semibold text-primary">
+                                  1 USD = {Number(bloc.primary_rate_per_usd).toFixed(4)}{' '}
+                                  {bloc.primary_currency}
+                                </div>
                               )}
                             </div>
+
+                            {bloc.mandate_focus && (
+                              <div className="rounded-md border border-border/70 bg-[#f8f6f1] px-2.5 py-1.5 text-[11px] text-foreground">
+                                <span className="font-semibold text-primary">Mandate: </span>
+                                {bloc.mandate_focus}
+                              </div>
+                            )}
+
+                            <p className="text-xs leading-relaxed text-muted-foreground">
+                              {bloc.summary}
+                            </p>
+
+                            {bloc.macro_aggregate && (
+                              <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                                <div className="rounded-lg border border-border/80 bg-[#f8f6f1] p-2">
+                                  <div className="text-[10px] text-muted-foreground">
+                                    Aggregate GDP ({bloc.macro_aggregate.gdp_usd.year ?? 'N/A'})
+                                  </div>
+                                  <div className="font-mono font-semibold text-foreground tabular-nums">
+                                    {formatCompactUsd(bloc.macro_aggregate.gdp_usd.value)}
+                                  </div>
+                                </div>
+                                <div className="rounded-lg border border-border/80 bg-[#f8f6f1] p-2">
+                                  <div className="text-[10px] text-muted-foreground">
+                                    GDP / Capita
+                                  </div>
+                                  <div className="font-mono font-semibold text-foreground tabular-nums">
+                                    {formatCompactUsd(bloc.macro_aggregate.gdp_per_capita_usd.value)}
+                                  </div>
+                                </div>
+                                <div className="rounded-lg border border-border/80 bg-[#f8f6f1] p-2">
+                                  <div className="text-[10px] text-muted-foreground">
+                                    Inflation
+                                  </div>
+                                  <div className="font-mono font-semibold text-foreground tabular-nums">
+                                    {bloc.macro_aggregate.inflation_pct.value !== null
+                                      ? `${bloc.macro_aggregate.inflation_pct.value.toFixed(2)}%`
+                                      : 'N/A'}
+                                  </div>
+                                </div>
+                                <div className="rounded-lg border border-border/80 bg-[#f8f6f1] p-2">
+                                  <div className="text-[10px] text-muted-foreground">
+                                    Population
+                                  </div>
+                                  <div className="font-mono font-semibold text-foreground tabular-nums">
+                                    {formatCompactCount(bloc.macro_aggregate.population.value)}
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+
+                            <div>
+                              <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">
+                                Member Currencies vs USD (Click to Convert)
+                              </div>
+                              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                                {bloc.member_currencies.slice(0, 6).map((c) => (
+                                  <button
+                                    key={c.code}
+                                    type="button"
+                                    onClick={() => onConvertCurrency(c.code)}
+                                    className="flex items-center justify-between rounded-md border border-border bg-[#f8f6f1] px-2 py-1 text-left font-mono text-[11px] transition-colors hover:border-primary/40 hover:bg-accent"
+                                  >
+                                    <span className="font-semibold text-foreground">{c.code}</span>
+                                    <span className="text-muted-foreground tabular-nums">
+                                      {c.rate_per_usd ? Number(c.rate_per_usd).toFixed(2) : 'N/A'}
+                                    </span>
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div>
+                              <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">
+                                Member Countries (Click for 10Y Macro)
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {visibleMembers.map((iso) => (
+                                  <button
+                                    key={iso}
+                                    type="button"
+                                    onClick={() => onOpenCountryInfo(iso)}
+                                    className="rounded-md border border-border bg-white px-2 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-primary"
+                                  >
+                                    {getCountryName(iso)}{' '}
+                                    <span className="font-mono text-[10px] text-muted-foreground">
+                                      ({iso})
+                                    </span>
+                                  </button>
+                                ))}
+                                {bloc.member_iso3s.length > 10 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleExpand(bloc.id)}
+                                    className="rounded-md border border-dashed border-primary/40 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-accent"
+                                  >
+                                    {isExpanded
+                                      ? 'Show less'
+                                      : `+${bloc.member_iso3s.length - 10} more countries`}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/80 pt-3">
+                            <div className="flex flex-wrap gap-1.5">
+                              {bloc.official_links.map((link) => (
+                                <a
+                                  key={link.url}
+                                  href={link.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-md border border-border bg-[#f8f6f1] px-2.5 py-1 text-[11px] font-medium text-primary transition-colors hover:border-primary/40 hover:bg-accent"
+                                >
+                                  <span>{link.label}</span>
+                                  <ExternalLink className="h-3 w-3 shrink-0" />
+                                </a>
+                              ))}
+                            </div>
+
+                            <Button
+                              size="sm"
+                              data-testid={`highlight-bloc-${bloc.id}`}
+                              onClick={() => onHighlightZoneOnMap(bloc.id)}
+                              className="h-8 gap-1 px-3 text-xs sm:h-7"
+                            >
+                              <MapPin className="h-3 w-3" />
+                              Highlight on Map
+                            </Button>
                           </div>
                         </div>
-
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/80 pt-3">
-                          <div className="flex flex-wrap gap-1.5">
-                            {bloc.official_links.map((link) => (
-                              <a
-                                key={link.url}
-                                href={link.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-md border border-border bg-[#f8f6f1] px-2.5 py-1 text-[11px] font-medium text-primary transition-colors hover:border-primary/40 hover:bg-accent"
-                              >
-                                <span>{link.label}</span>
-                                <ExternalLink className="h-3 w-3 shrink-0" />
-                              </a>
-                            ))}
-                          </div>
-
-                          <Button
-                            size="sm"
-                            data-testid={`highlight-bloc-${bloc.id}`}
-                            onClick={() => onHighlightZoneOnMap(bloc.id)}
-                            className="h-8 gap-1 px-3 text-xs sm:h-7"
-                          >
-                            <MapPin className="h-3 w-3" />
-                            Highlight on Map
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
 
               {filteredCurrencyZones.length > 0 && (
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <MapPin className="h-4 w-4 text-primary" />
-                      <h3 className="font-display text-lg font-medium text-foreground">
-                        Currency &amp; Monetary Zones ({filteredCurrencyZones.length})
-                      </h3>
-                    </div>
-                    <span className="text-[11px] text-muted-foreground">
-                      Currency unions, fixed FX pegs &amp; dollarized territories
-                    </span>
+                  <div className="flex items-center gap-2">
+                    <MapPin className="h-4 w-4 text-primary" />
+                    <h3 className="font-display text-lg font-medium text-foreground">
+                      Currency &amp; Monetary Zones ({filteredCurrencyZones.length})
+                    </h3>
                   </div>
 
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                    {filteredCurrencyZones.map((zone) => (
-                      <div
-                        key={zone.id}
-                        data-testid={`currency-zone-card-${zone.id}`}
-                        className="flex flex-col justify-between rounded-xl border border-border bg-white p-4 shadow-2xs"
-                      >
-                        <div className="space-y-2.5">
-                          <div className="flex items-start justify-between gap-2 border-b border-border/80 pb-2">
-                            <div className="flex min-w-0 items-center gap-2">
-                              <span
-                                className={`mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full ${zone.swatchClass}`}
-                              />
-                              <h4 className="font-display text-base font-medium text-foreground">
-                                {zone.name}
-                              </h4>
+                    {filteredCurrencyZones.map((zone) => {
+                      const zoneExpanded = Boolean(expandedCards[zone.id]);
+                      const visibleMembers = zoneExpanded
+                        ? zone.memberIso3s
+                        : zone.memberIso3s.slice(0, 8);
+
+                      return (
+                        <div
+                          key={zone.id}
+                          data-testid={`currency-zone-card-${zone.id}`}
+                          className="flex flex-col justify-between rounded-xl border border-border bg-white p-4 shadow-2xs"
+                        >
+                          <div className="space-y-2.5">
+                            <div className="flex items-start justify-between gap-2 border-b border-border/80 pb-2">
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <span
+                                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${zone.swatchClass}`}
+                                  />
+                                  <h4 className="font-display text-base font-medium text-foreground">
+                                    {zone.name}
+                                  </h4>
+                                </div>
+                                <p className="mt-0.5 text-[11px] font-medium text-[#9A3412]">
+                                  HQ: {zone.headquarters} &bull; Est. {zone.foundedYear}
+                                </p>
+                              </div>
+                              <span className="shrink-0 rounded-md border border-border bg-[#f8f6f1] px-2 py-0.5 font-mono text-[10px] font-semibold text-primary">
+                                {zone.memberIso3s.length} states
+                              </span>
                             </div>
-                            <span className="shrink-0 rounded-md border border-border bg-[#f8f6f1] px-2 py-0.5 font-mono text-[10px] font-semibold text-primary">
-                              {zone.memberIso3s.length} states
-                            </span>
-                          </div>
 
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                            <span className="inline-flex items-center gap-1">
-                              <MapPin className="h-3 w-3 text-amber-600" />
-                              HQ: {zone.headquarters}
-                            </span>
-                            <span className="font-mono">Est. {zone.foundedYear}</span>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="rounded border border-primary/20 bg-accent px-2 py-0.5 font-mono text-[11px] font-semibold text-primary">
+                            <div className="font-mono text-[11px] font-medium text-primary">
                               {zone.currencyLabel}
-                            </span>
-                            <span className="rounded border border-border/80 bg-[#f8f6f1] px-2 py-0.5 text-[10px] text-foreground/80">
+                            </div>
+                            <p className="text-xs leading-relaxed text-muted-foreground">
+                              {zone.description}
+                            </p>
+
+                            <div className="flex flex-wrap gap-1 pt-0.5">
+                              {visibleMembers.map((iso) => (
+                                <button
+                                  key={iso}
+                                  type="button"
+                                  onClick={() => onOpenCountryInfo(iso)}
+                                  className="rounded border border-border bg-[#f8f6f1] px-1.5 py-0.5 text-[10px] font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-primary"
+                                >
+                                  {getCountryName(iso)}
+                                </button>
+                              ))}
+                              {zone.memberIso3s.length > 8 && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleExpand(zone.id)}
+                                  className="rounded border border-dashed border-primary/40 px-1.5 py-0.5 text-[10px] font-medium text-primary hover:bg-accent"
+                                >
+                                  {zoneExpanded
+                                    ? 'Less'
+                                    : `+${zone.memberIso3s.length - 8}`}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/80 pt-3">
+                            <span className="truncate text-[11px] text-muted-foreground">
                               {zone.mandateFocus}
                             </span>
-                          </div>
-
-                          <p className="text-xs leading-relaxed text-muted-foreground">
-                            {zone.description}
-                          </p>
-
-                          <div className="flex flex-wrap gap-1">
-                            {zone.memberIso3s.slice(0, 8).map((iso) => (
-                              <button
-                                key={iso}
-                                type="button"
-                                onClick={() => onOpenCountryInfo(iso)}
-                                className="rounded border border-border bg-[#f8f6f1] px-1.5 py-0.5 text-[10px] font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-white hover:text-primary"
-                              >
-                                {isoToName.get(iso) ?? iso}
-                              </button>
-                            ))}
-                            {zone.memberIso3s.length > 8 && (
-                              <span className="px-1 font-mono text-[10px] text-muted-foreground">
-                                +{zone.memberIso3s.length - 8} more
-                              </span>
-                            )}
+                            <Button
+                              size="sm"
+                              data-testid={`highlight-zone-${zone.id}`}
+                              onClick={() => onHighlightZoneOnMap(zone.id)}
+                              className="h-8 shrink-0 gap-1 px-2.5 text-xs sm:h-7"
+                            >
+                              <MapPin className="h-3 w-3" />
+                              Highlight on Map
+                            </Button>
                           </div>
                         </div>
-
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/80 pt-3">
-                          <div className="flex flex-wrap gap-1.5">
-                            {zone.officialLinks.slice(0, 1).map((link) => (
-                              <a
-                                key={link.url}
-                                href={link.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-md border border-border bg-[#f8f6f1] px-2 py-1 text-[10px] font-medium text-primary hover:bg-accent"
-                              >
-                                <span>{link.label}</span>
-                                <ExternalLink className="h-2.5 w-2.5" />
-                              </a>
-                            ))}
-                          </div>
-                          <Button
-                            size="sm"
-                            data-testid={`highlight-zone-${zone.id}`}
-                            onClick={() => onHighlightZoneOnMap(zone.id)}
-                            className="h-8 shrink-0 gap-1 px-2.5 text-xs sm:h-7"
-                          >
-                            <MapPin className="h-3 w-3" />
-                            Highlight on Map
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}

@@ -68,7 +68,7 @@ export function GovernanceHudCard({
   return (
     <div
       data-testid="governance-hud-card"
-      className="pointer-events-auto flex max-h-[68dvh] w-full flex-col overflow-hidden rounded-xl border border-border bg-white/98 shadow-xl backdrop-blur-md md:max-h-[430px] md:max-w-sm lg:max-h-[470px]"
+      className="pointer-events-auto flex max-h-[80dvh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-border bg-white/98 shadow-xl backdrop-blur-md md:max-h-[430px] md:max-w-sm lg:max-h-[470px]"
     >
       {/* Pinned header — Close button always visible across all viewports */}
       <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-4 py-3">

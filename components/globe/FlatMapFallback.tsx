@@ -2,11 +2,15 @@
 
 import { useMemo, useRef, useState } from 'react';
 import type { CountryMetaItem, GeoFeature } from '@/lib/data/geoCurrency';
-import type { HqCoords } from '@/lib/data/officialSources';
+
+export interface ZoneHqMarker {
+  label: string;
+  lat: number;
+  lng: number;
+}
 
 interface FlatMapFallbackProps {
   features: GeoFeature[];
-  countriesMeta?: CountryMetaItem[];
   fromIso3: string | null;
   toIso3: string | null;
   selectedIso3: string | null;
@@ -15,7 +19,8 @@ interface FlatMapFallbackProps {
   zoneMemberIso3s?: string[];
   zoneFillColor?: string | null;
   zoneStrokeColor?: string | null;
-  zoneHq?: HqCoords | null;
+  zoneHq?: ZoneHqMarker | null;
+  countriesMeta?: CountryMetaItem[];
   zoom: number;
   center: { x: number; y: number };
   onCenterChange: (next: { x: number; y: number }) => void;
@@ -53,41 +58,44 @@ function featureToPath(feature: GeoFeature): string {
   return polys.map((poly) => ringsToPath(poly)).join(' ');
 }
 
-function getFeatureCenterLatLng(feature: GeoFeature): { lat: number; lng: number } | null {
-  const props = feature.properties as GeoFeature['properties'] & {
-    LABEL_X?: number | null;
-    LABEL_Y?: number | null;
-  };
-  if (
-    typeof props.LABEL_Y === 'number' &&
-    Number.isFinite(props.LABEL_Y) &&
-    typeof props.LABEL_X === 'number' &&
-    Number.isFinite(props.LABEL_X)
-  ) {
-    return { lat: props.LABEL_Y, lng: props.LABEL_X };
+function computeFeatureCentroid2D(feature: GeoFeature): [number, number] | null {
+  const outerRings: number[][][] =
+    feature.geometry.type === 'Polygon'
+      ? [(feature.geometry.coordinates as number[][][])[0] ?? []]
+      : (feature.geometry.coordinates as number[][][][]).map((p) => p[0] ?? []);
+
+  let bestRing: number[][] = [];
+  let bestArea = -1;
+
+  for (const ring of outerRings) {
+    if (ring.length === 0) continue;
+    let minLng = Infinity;
+    let maxLng = -Infinity;
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+    for (const [lng, lat] of ring) {
+      if (lng < minLng) minLng = lng;
+      if (lng > maxLng) maxLng = lng;
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+    }
+    const spanLng = maxLng - minLng;
+    const area = (spanLng > 180 ? 360 - spanLng : spanLng) * (maxLat - minLat);
+    if (area > bestArea) {
+      bestArea = area;
+      bestRing = ring;
+    }
   }
 
-  let ring: number[][] | undefined;
-  if (feature.geometry.type === 'Polygon') {
-    ring = (feature.geometry.coordinates as number[][][])[0];
-  } else {
-    const polys = feature.geometry.coordinates as number[][][][];
-    ring = polys[0]?.[0];
+  if (bestRing.length === 0) return null;
+  let sumX = 0;
+  let sumY = 0;
+  for (const [lng, lat] of bestRing) {
+    const [x, y] = projectPoint(lng, lat);
+    sumX += x;
+    sumY += y;
   }
-  if (!ring || ring.length === 0) return null;
-
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (const [lng, lat] of ring) {
-    if (lng < minX) minX = lng;
-    if (lng > maxX) maxX = lng;
-    if (lat < minY) minY = lat;
-    if (lat > maxY) maxY = lat;
-  }
-  if (!Number.isFinite(minX)) return null;
-  return { lat: (minY + maxY) / 2, lng: (minX + maxX) / 2 };
+  return [sumX / bestRing.length, sumY / bestRing.length];
 }
 
 function zPriority(iso3: string): number {
@@ -98,7 +106,6 @@ function zPriority(iso3: string): number {
 
 export function FlatMapFallback({
   features,
-  countriesMeta = [],
   fromIso3,
   toIso3,
   selectedIso3,
@@ -108,6 +115,7 @@ export function FlatMapFallback({
   zoneFillColor = null,
   zoneStrokeColor = null,
   zoneHq = null,
+  countriesMeta = [],
   zoom,
   center,
   onCenterChange,
@@ -146,92 +154,48 @@ export function FlatMapFallback({
         iso3: f.properties.ISO_A3,
         name: f.properties.NAME,
         d: featureToPath(f),
+        centroid: computeFeatureCentroid2D(f),
         idx,
       }))
       .sort((a, b) => zPriority(a.iso3) - zPriority(b.iso3));
   }, [features]);
 
-  const invScale = 1 / Math.pow(Math.max(1, zoom), 0.72);
-
-  const zoneLabels = useMemo(() => {
-    if (zoneMemberIso3s.length === 0) return [];
-
-    const metaMap = new Map<string, CountryMetaItem>();
-    for (const c of countriesMeta) {
-      metaMap.set(c.iso3, c);
+  const zoneMemberLabels = useMemo(() => {
+    if (zoneSet.size === 0) return [];
+    const metaByIso = new Map<string, CountryMetaItem>();
+    for (const item of countriesMeta) {
+      metaByIso.set(item.iso3, item);
     }
-    const featureMap = new Map<string, GeoFeature>();
-    for (const f of features) {
-      featureMap.set(f.properties.ISO_A3, f);
+    const featureByIso = new Map<
+      string,
+      { name: string; centroid: [number, number] | null }
+    >();
+    for (const p of projectedPaths) {
+      if (!featureByIso.has(p.iso3)) {
+        featureByIso.set(p.iso3, { name: p.name, centroid: p.centroid });
+      }
     }
 
-    const raw: Array<{
-      iso3: string;
-      name: string;
-      x: number;
-      y: number;
-      dotX: number;
-      dotY: number;
-    }> = [];
-
-    for (const iso3 of zoneMemberIso3s) {
-      const meta = metaMap.get(iso3);
-      const feat = featureMap.get(iso3);
-      const featCenter = feat ? getFeatureCenterLatLng(feat) : null;
-      const lat = featCenter?.lat ?? meta?.lat;
-      const lng = featCenter?.lng ?? meta?.lng;
-      const name = meta?.name ?? feat?.properties.NAME ?? iso3;
-      if (typeof lat !== 'number' || typeof lng !== 'number') continue;
-
-      const [px, py] = projectPoint(lng, lat);
-      raw.push({
-        iso3,
-        name,
-        x: Math.max(24, Math.min(FLAT_MAP_W - 24, px)),
-        y: Math.max(12, Math.min(FLAT_MAP_H - 10, py)),
-        dotX: px,
-        dotY: py,
+    const labels: Array<{ iso3: string; name: string; x: number; y: number }> = [];
+    const seen = new Set<string>();
+    for (const iso of zoneMemberIso3s) {
+      if (seen.has(iso)) continue;
+      seen.add(iso);
+      const meta = metaByIso.get(iso);
+      const feat = featureByIso.get(iso);
+      const coords = meta
+        ? projectPoint(meta.lng, meta.lat)
+        : feat?.centroid ?? null;
+      if (!coords) continue;
+      labels.push({
+        iso3: iso,
+        name: meta?.name ?? feat?.name ?? iso,
+        x: coords[0],
+        y: coords[1],
       });
     }
-
-    raw.sort((a, b) => a.y - b.y || a.x - b.x);
-
-    const minYGap = 7.4 * invScale;
-    const minXGap = 24 * invScale;
-    const placed: typeof raw = [];
-
-    for (const item of raw) {
-      let yCandidate = item.y - 3.2 * invScale;
-      let tries = 0;
-      while (tries < 6) {
-        const collision = placed.some(
-          (p) =>
-            Math.abs(p.x - item.x) < minXGap &&
-            Math.abs(p.y - yCandidate) < minYGap
-        );
-        if (!collision) break;
-        const step = Math.ceil((tries + 1) / 2) * minYGap;
-        yCandidate =
-          item.y - 3.2 * invScale + (tries % 2 === 0 ? step : -step);
-        yCandidate = Math.max(8, Math.min(FLAT_MAP_H - 6, yCandidate));
-        tries++;
-      }
-      placed.push({ ...item, y: yCandidate });
-    }
-
-    return placed;
-  }, [zoneMemberIso3s, countriesMeta, features, invScale]);
-
-  const hqPoint = useMemo(() => {
-    if (!zoneHq) return null;
-    const [x, y] = projectPoint(zoneHq.lng, zoneHq.lat);
-    return {
-      x,
-      y,
-      city: zoneHq.city,
-      label: `HQ: ${zoneHq.city}`,
-    };
-  }, [zoneHq]);
+    return labels;
+  }, [zoneSet, countriesMeta, projectedPaths, zoneMemberIso3s]);
 
   const arcPath = useMemo(() => {
     if (!fromCountry || !toCountry || fromCountry.iso3 === toCountry.iso3) {
@@ -252,12 +216,24 @@ export function FlatMapFallback({
     };
   }, [fromCountry, toCountry]);
 
+  const hqPoint = useMemo(() => {
+    if (!zoneHq) return null;
+    const [x, y] = projectPoint(zoneHq.lng, zoneHq.lat);
+    return { x, y, label: zoneHq.label };
+  }, [zoneHq]);
+
   const vbW = FLAT_MAP_W / zoom;
   const vbH = FLAT_MAP_H / zoom;
   const clampedCx = Math.max(vbW / 2, Math.min(FLAT_MAP_W - vbW / 2, center.x));
   const clampedCy = Math.max(vbH / 2, Math.min(FLAT_MAP_H - vbH / 2, center.y));
   const vbX = clampedCx - vbW / 2;
   const vbY = clampedCy - vbH / 2;
+
+  const labelFontSize = Math.max(3.2, Math.min(8.5, 7.2 / Math.pow(zoom, 0.72)));
+  const hqFontSize = Math.max(4.0, Math.min(10.0, 8.6 / Math.pow(zoom, 0.72)));
+  const hqOuterRadius = Math.max(3.4, 7.2 / Math.pow(zoom, 0.72));
+  const hqInnerRadius = Math.max(1.8, 3.6 / Math.pow(zoom, 0.72));
+  const hqStrokeWidth = Math.max(0.45, 1.15 / Math.pow(zoom, 0.72));
 
   const endDrag = (el: HTMLDivElement) => {
     const { captured, pointerId } = draggingRef.current;
@@ -454,93 +430,62 @@ export function FlatMapFallback({
           </g>
         )}
 
-        {/* Member Country Names overlaid on highlighted bloc / currency zone */}
-        {zoneLabels.length > 0 && (
-          <g data-testid="map-zone-country-labels">
-            {zoneLabels.map((m) => {
-              const isSelected = m.iso3 === selectedIso3;
-              return (
-                <g
-                  key={`label-${m.iso3}`}
-                  data-testid={`map-zone-label-${m.iso3}`}
-                  className="cursor-pointer"
-                  onClick={() => {
-                    if (draggingRef.current.moved) return;
-                    onSelectIso3(m.iso3);
-                  }}
-                >
-                  <circle
-                    cx={m.dotX}
-                    cy={m.dotY}
-                    r={1.45 * invScale}
-                    fill={isSelected ? '#7C2D12' : '#0F172A'}
-                    stroke="#FFFFFF"
-                    strokeWidth={0.55 * invScale}
-                  />
-                  <text
-                    x={m.x}
-                    y={m.y}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    fontSize={6.8 * invScale}
-                    fontWeight={isSelected ? 700 : 600}
-                    fill={isSelected ? '#7C2D12' : '#0F172A'}
-                    stroke="#FFFFFF"
-                    strokeWidth={2.3 * invScale}
-                    strokeLinejoin="round"
-                    paintOrder="stroke"
-                  >
-                    {m.name}
-                  </text>
-                </g>
-              );
-            })}
+        {zoneMemberLabels.length > 0 && (
+          <g data-testid="zone-member-labels" pointerEvents="none">
+            {zoneMemberLabels.map((lbl) => (
+              <text
+                key={`zone-lbl-${lbl.iso3}`}
+                x={lbl.x}
+                y={lbl.y}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontSize={labelFontSize}
+                fontWeight={600}
+                fill="#0F172A"
+                stroke="rgba(255,255,255,0.92)"
+                strokeWidth={labelFontSize * 0.34}
+                strokeLinejoin="round"
+                paintOrder="stroke"
+                data-testid={`zone-label-${lbl.iso3}`}
+              >
+                {lbl.name}
+              </text>
+            ))}
           </g>
         )}
 
-        {/* Organization Headquarters Pin & Callout */}
         {hqPoint && (
           <g data-testid="map-hq-marker" pointerEvents="none">
             <circle
               cx={hqPoint.x}
               cy={hqPoint.y}
-              r={7.5 * invScale}
-              fill="rgba(217, 119, 6, 0.22)"
-              stroke="#B45309"
-              strokeWidth={1.1 * invScale}
-            />
-            <polygon
-              points={`${hqPoint.x},${hqPoint.y - 3.8 * invScale} ${hqPoint.x + 3.8 * invScale},${hqPoint.y} ${hqPoint.x},${hqPoint.y + 3.8 * invScale} ${hqPoint.x - 3.8 * invScale},${hqPoint.y}`}
-              fill="#D97706"
-              stroke="#78350F"
-              strokeWidth={0.95 * invScale}
+              r={hqOuterRadius}
+              fill="rgba(217, 119, 6, 0.24)"
+              stroke="#D97706"
+              strokeWidth={hqStrokeWidth}
             />
             <circle
               cx={hqPoint.x}
               cy={hqPoint.y}
-              r={1.25 * invScale}
-              fill="#FFFFFF"
-            />
-            <rect
-              x={hqPoint.x - (hqPoint.label.length * 2.15 + 6) * invScale}
-              y={hqPoint.y - 16.5 * invScale}
-              width={(hqPoint.label.length * 4.3 + 12) * invScale}
-              height={10.5 * invScale}
-              rx={2.5 * invScale}
-              fill="#1E293B"
-              stroke="#F59E0B"
-              strokeWidth={0.7 * invScale}
+              r={hqInnerRadius}
+              fill="#D97706"
+              stroke="#FFFFFF"
+              strokeWidth={hqStrokeWidth}
             />
             <text
               x={hqPoint.x}
-              y={hqPoint.y - 11.2 * invScale}
+              y={hqPoint.y - hqOuterRadius - labelFontSize * 0.4}
               textAnchor="middle"
-              dominantBaseline="central"
-              fontSize={6.2 * invScale}
+              dominantBaseline="auto"
+              fontSize={hqFontSize}
               fontWeight={700}
-              fill="#FFFFFF"
+              fill="#78350F"
+              stroke="rgba(255,251,235,0.96)"
+              strokeWidth={hqFontSize * 0.36}
+              strokeLinejoin="round"
+              paintOrder="stroke"
             >
-              {`\u2605 ${hqPoint.label}`}
+              {`\u2605 HQ: ${hqPoint.label}`}
             </text>
           </g>
         )}
