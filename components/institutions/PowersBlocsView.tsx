@@ -198,11 +198,23 @@ export function PowersBlocsView({
             <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
+              maxLength={80}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter EU, NATO, Mercosur, SCO, Eurozone, USD..."
-              className="h-8 w-full rounded-md border border-border bg-[#f8f6f1] pr-3 pl-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:bg-white focus:outline-none"
+              placeholder="Filter India, EU, NATO, OPEC, Eurozone, USD, UN..."
+              aria-label="Filter powers, regional blocs, and currency zones"
+              className="h-9 w-full rounded-md border border-border bg-[#f8f6f1] pr-8 pl-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:bg-white focus:outline-none sm:h-8"
             />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear filter query"
+                onClick={() => setQuery('')}
+                className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         </div>
       </div>
